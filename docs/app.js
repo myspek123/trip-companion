@@ -131,7 +131,8 @@ function renderDays(v) {
           onclick: () => { localStorage.removeItem(LS.shift(day.id)); render(); }}, "↺") : null)),
     el("div", {class: "acts"},
       day.map ? el("a", {class: "act", href: day.map, target: "_blank", title: "Map of the day", "aria-label": "Map of the day"}, "🗺️ Map") : null,
-      dayRoute(day) ? el("a", {class: "act", href: dayRoute(day), target: "_blank", rel: "noopener", title: "The whole day in Google Maps", "aria-label": "The whole day in Google Maps"}, "📍 Day route") : null));
+      dayRoute(day) ? el("a", {class: "act", href: dayRoute(day), target: "_blank", rel: "noopener", title: "The whole day in Google Maps", "aria-label": "The whole day in Google Maps"}, "📍 Day route") : null,
+      day.audio ? el("a", {class: "act", href: day.audio, target: "_blank", rel: "noopener", title: "Listen to the stories of the day", "aria-label": "Listen to the stories of the day"}, "🎧 Listen") : null));
   v.append(head);
 
   const list = el("ul", {class: "stops"});

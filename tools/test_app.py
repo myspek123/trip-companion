@@ -74,6 +74,7 @@ def run():
         # day route and map links
         check(page.locator("a[title='The whole day in Google Maps']").count() == 1, "day route link")
         check(page.locator("a[title='Map of the day']").count() == 1, "day map link")
+        check(page.locator("a[title='Listen to the stories of the day']").count() == 1, "day audio link")
         r = page.request.get(url + page.locator("a[title='Map of the day']").get_attribute("href"))
         check(r.ok, "day map image loads")
         for i in range(5):
