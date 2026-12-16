@@ -14,7 +14,7 @@ let trip = null;
 let liveMap = null;
 let mapScope = "all";
 let returnHash = "";
-let state = {tab: localStorage.getItem(LS.tab) || "days", day: localStorage.getItem(LS.day) || "", open: null};
+let state = {tab: ({map: "days"})[localStorage.getItem(LS.tab)] || localStorage.getItem(LS.tab) || "days", day: localStorage.getItem(LS.day) || "", open: null};
 
 const $ = id => document.getElementById(id);
 function el(tag, attrs, ...kids) {
@@ -110,12 +110,78 @@ const SVG = {
   bookings: '<svg viewBox="0 0 24 24" class="ln"><path d="M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M8.5 9h7M8.5 13h5"/></svg>',
   todo: '<svg viewBox="0 0 24 24" class="ln"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg>',
 };
+const LINK_ICON = {"Wikipedia": "wiki", "Tripadvisor": "reviews", "Photos": "photos", "Official site": "globe"};
+Object.assign(SVG, {
+  cloud: '<svg viewBox="0 0 24 24" class="ln"><path d="M7 18.5h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.2A3.5 3.5 0 0 0 7 18.5z"/></svg>',
+  wiki: '<svg viewBox="0 0 24 24" class="ln"><path d="M5 5h4M15 5h4M7 5l4 14 3-9 3 9 3-14" /></svg>',
+  reviews: '<svg viewBox="0 0 24 24" class="ln"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/></svg>',
+  photos: '<svg viewBox="0 0 24 24" class="ln"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg>',
+  globe: '<svg viewBox="0 0 24 24" class="ln"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z"/></svg>',
+});
 function icon(name) { const t = document.createElement("template"); t.innerHTML = SVG[name]; return t.content.firstChild; }
 /* Icon action. label goes to the tooltip and the accessible name; value is visible text only when it is data (a phone number). */
 function iact(tag, attrs, name, label, value) {
   const e = el(tag, Object.assign({class: "act" + (value ? "" : " ic-only"), title: label, "aria-label": label}, attrs), icon(name));
   if (value) e.append(el("span", {}, value));
   return e;
+}
+
+
+/* ---------- weather (Open-Meteo, free, no key). Cached per day on this phone; tap the weather to update. ---------- */
+const WX_ICON = c => c === 0 ? "☀️" : c <= 2 ? "🌤️" : c === 3 ? "☁️" : c <= 48 ? "🌫️" : c <= 67 ? "🌧️" : c <= 77 ? "🌨️" : c <= 82 ? "🌦️" : "⛈️";
+const WX_WORD = c => c === 0 ? "Clear" : c <= 2 ? "Partly cloudy" : c === 3 ? "Cloudy" : c <= 48 ? "Fog" : c <= 57 ? "Drizzle" : c <= 67 ? "Rain" : c <= 77 ? "Snow" : c <= 82 ? "Showers" : "Thunderstorm";
+let wxOpen = false, wxBusy = false;
+function wxCache(day) { try { return JSON.parse(localStorage.getItem("tc.wx." + day.id) || "null"); } catch { return null; } }
+async function fetchWeather(day) {
+  const areas = [];
+  for (const a of day.weather || []) {
+    const q = new URLSearchParams({latitude: a.lat, longitude: a.lon, timezone: "Europe/Lisbon", start_date: day.date, end_date: day.date,
+      hourly: "temperature_2m,precipitation_probability,weather_code", daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"});
+    const r = await fetch("https://api.open-meteo.com/v1/forecast?" + q);
+    const j = await r.json();
+    if (!r.ok || j.error) throw new Error(j.reason || ("forecast service answered " + r.status));
+    areas.push({name: a.name,
+      day: {code: j.daily.weather_code[0], max: Math.round(j.daily.temperature_2m_max[0]), min: Math.round(j.daily.temperature_2m_min[0]), rain: j.daily.precipitation_probability_max[0]},
+      hours: j.hourly.time.map((t, i) => ({h: Number(t.slice(11, 13)), t: Math.round(j.hourly.temperature_2m[i]), p: j.hourly.precipitation_probability[i], c: j.hourly.weather_code[i]}))});
+  }
+  localStorage.setItem("tc.wx." + day.id, JSON.stringify({at: nowStamp(), ts: Date.now(), areas}));
+}
+async function refreshWeather(day, manual) {
+  if (wxBusy) return;
+  if (!navigator.onLine) { if (manual) banner("warn", "No internet. Showing the last forecast saved on this phone."); return; }
+  wxBusy = true;
+  try { await fetchWeather(day); if (manual) banner(null); }
+  catch (e) { if (manual) banner("warn", "Could not get the forecast: " + e.message); }
+  finally { wxBusy = false; if (state.tab === "days" && state.day === day.id) render(); }
+}
+function rainWindow(hours) {
+  const wet = hours.filter(x => x.h >= 8 && x.h <= 21 && x.p >= 40);
+  if (!wet.length) return "Rain unlikely during the day";
+  const peak = wet.reduce((a, b) => b.p > a.p ? b : a);
+  return `Rain likely ${pad(wet[0].h)}:00 to ${pad(wet.at(-1).h + 1)}:00, up to ${peak.p}% at ${pad(peak.h)}:00`;
+}
+function weatherBox(day) {
+  if (!day.weather || !day.weather.length) return null;
+  const c = wxCache(day);
+  const btn = el("button", {type: "button", class: "wx" + (wxBusy ? " busy" : ""), title: c ? "Weather. Tap for hours and to update" : "Get the weather forecast",
+    "aria-label": c ? "Weather, tap for hours and to update" : "Get the weather forecast", "aria-expanded": wxOpen ? "true" : "false",
+    onclick: () => { wxOpen = !wxOpen; refreshWeather(day, true); render(); }});
+  if (!c) btn.append(icon("cloud"), el("span", {}, wxBusy ? "Loading" : "Weather"));
+  else c.areas.forEach(a => btn.append(el("span", {class: "wx-area"},
+    el("span", {class: "wx-ic", "aria-hidden": "true"}, WX_ICON(a.day.code)),
+    el("span", {}, el("b", {}, `${a.day.max}°`), ` ${a.day.min}°`, el("small", {}, `${c.areas.length > 1 ? a.name + " | " : ""}rain ${a.day.rain}%`)))));
+  return btn;
+}
+function weatherPanel(day) {
+  const c = wxCache(day);
+  if (!wxOpen || !c) return null;
+  return el("div", {class: "card wx-panel"}, c.areas.map(a => el("section", {},
+    el("h3", {}, a.name + "  ", el("span", {class: "muted"}, WX_WORD(a.day.code) + ", " + a.day.min + "° to " + a.day.max + "°")),
+    el("p", {class: "wx-rain"}, rainWindow(a.hours)),
+    el("div", {class: "wx-hours"}, a.hours.filter(x => x.h >= 8 && x.h <= 22 && x.h % 2 === 0).map(x =>
+      el("div", {class: "wx-h" + (x.p >= 40 ? " wet" : "")}, el("span", {class: "muted"}, pad(x.h)), el("span", {class: "wx-ic"}, WX_ICON(x.c)),
+        el("b", {}, x.t + "°"), el("small", {}, x.p + "%")))))),
+    el("p", {class: "muted"}, "Updated " + c.at + ". Open-Meteo forecast."));
 }
 
 /* ---------- views ---------- */
@@ -127,7 +193,7 @@ function render() {
   const v = $("view"); v.replaceChildren();
   const route = location.hash.match(/^#place\/([^/]+)(?:\/(.*))?$/);
   if (route && place(decodeURIComponent(route[1]))) { renderPlace(v, decodeURIComponent(route[1]), decodeURIComponent(route[2] || "")); return; }
-  ({map: renderMap, days: renderDays, bookings: renderBookings, todo: renderTodo, settings: renderSettings})[state.tab](v);
+  ({days: renderDays, bookings: renderBookings, todo: renderTodo, settings: renderSettings})[state.tab](v);
 }
 
 function defaultDay() {
@@ -137,55 +203,96 @@ function defaultDay() {
 }
 
 function renderDays(v) {
-  if (!trip.days.some(d => d.id === state.day)) state.day = defaultDay();
+  if (state.day !== "all" && !trip.days.some(d => d.id === state.day)) state.day = defaultDay();
+  const pick = id => { wxOpen = false; state.day = id; localStorage.setItem(LS.day, id); render(); };
   const chips = el("div", {class: "daychips", role: "tablist"});
-  trip.days.forEach((d, i) => {
-    const active = d.id === state.day;
-    chips.append(el("button", {type: "button", class: active ? "active" : "", 
-      onclick: () => { state.day = d.id; state.open = null; localStorage.setItem(LS.day, d.id); render(); }},
-      "Day " + (i + 1), el("br"), d.label));
-  });
+  trip.days.forEach((d, i) => chips.append(el("button", {type: "button", role: "tab", class: d.id === state.day ? "active" : "",
+    "aria-selected": d.id === state.day ? "true" : "false", onclick: () => pick(d.id)}, "Day " + (i + 1), el("br"), d.label)));
+  chips.append(el("button", {type: "button", role: "tab", class: state.day === "all" ? "active" : "",
+    "aria-selected": state.day === "all" ? "true" : "false", onclick: () => pick("all")}, "All", el("br"), "days"));
   v.append(chips);
-  const day = trip.days.find(d => d.id === state.day);
-  const shift = Number(localStorage.getItem(LS.shift(day.id)) || 0);
-  const base = toMin(day.stops[0].t);
 
-  const startInput = el("input", {type: "time", value: toTime(base + shift), "aria-label": "Start time of the day"});
-  startInput.addEventListener("change", () => {
-    if (!startInput.value) return;
-    const s = toMin(startInput.value) - base;
-    localStorage.setItem(LS.shift(day.id), String(s));
-    render();
-  });
-  const head = el("div", {class: "card"},
-    el("div", {class: "dayhead"},
-      el("h2", {}, day.label + "  " + day.title),
-      el("div", {class: "start"}, el("span", {}, "Start"), startInput,
-        shift ? iact("button", {type: "button", onclick: () => { localStorage.removeItem(LS.shift(day.id)); render(); }}, "reset", "Back to the planned times") : null)),
-    el("div", {class: "acts"},
-      iact("button", {type: "button", onclick: () => { mapScope = day.id; switchTab("map"); }}, "map", "Map of the day"),
-      day.audio ? iact("a", {href: day.audio, target: "_blank", rel: "noopener"}, "listen", "Listen to the stories of the day") : null,
-      iact("button", {type: "button", onclick: () => shareDay(day)}, "share", "Send this day to another phone"),
-      iact("a", {href: "https://wa.me/?text=" + encodeURIComponent(dayShareText(day)), target: "_blank", rel: "noopener"}, "whatsapp", "Send this day on WhatsApp")));
-  v.append(head);
-  if (shift) v.append(el("p", {class:"banner warn"}, "Suggested visit times shifted. Flights, car return, opening hours and any reserved entry times stay fixed. Check these before leaving."));
+  const day = state.day === "all" ? null : trip.days.find(d => d.id === state.day);
+  if (day) {
+    const shift = Number(localStorage.getItem(LS.shift(day.id)) || 0);
+    const base = toMin(day.stops[0].t);
+    const startInput = el("input", {type: "time", value: toTime(base + shift), "aria-label": "Start time of the day"});
+    startInput.addEventListener("change", () => {
+      if (!startInput.value) return;
+      localStorage.setItem(LS.shift(day.id), String(toMin(startInput.value) - base));
+      render();
+    });
+    v.append(el("div", {class: "card dayhead-card"},
+      el("div", {class: "dayhead"},
+        el("div", {class: "dayhead-top"}, el("h2", {}, day.label + "  " + day.title), weatherBox(day)),
+        el("div", {class: "start"}, el("span", {}, "Start"), startInput,
+          shift ? iact("button", {type: "button", onclick: () => { localStorage.removeItem(LS.shift(day.id)); render(); }}, "reset", "Back to the planned times") : null),
+        el("div", {class: "acts"},
+          day.audio ? iact("a", {href: day.audio, target: "_blank", rel: "noopener"}, "listen", "Listen to the stories of the day") : null,
+          iact("button", {type: "button", onclick: () => shareDay(day)}, "share", "Send this day to another phone"),
+          iact("a", {href: "https://wa.me/?text=" + encodeURIComponent(dayShareText(day)), target: "_blank", rel: "noopener"}, "whatsapp", "Send this day on WhatsApp"),
+          routeLinks(day)))));
+    const wp = weatherPanel(day); if (wp) v.append(wp);
+    const wc = wxCache(day);
+    if (!wxBusy && navigator.onLine && (!wc || Date.now() - (wc.ts || 0) > 3 * 3600e3)) { setTimeout(() => refreshWeather(day, false), 0); }
+    if (shift) v.append(el("p", {class: "banner warn"}, "Suggested visit times shifted. Flights, car return, opening hours and any reserved entry times stay fixed. Check these before leaving."));
+  }
 
-  const list = el("ul", {class: "stops"});
-  day.stops.forEach((s, i) => {
-    const p = place(s.p);
-    const typ = s.type || (p ? p.type : "walk");
-    const key = day.id + ":" + i;
-    const li = el("li", {class: "stop" + (s.opt ? " opt" : "")});
-    li.append(el("button", {type: "button", "aria-expanded": state.open === key ? "true" : "false",
-      title: p ? p.name + ": " + (p.what || s.text) : s.text, onclick: () => { if (p) openPlace(s.p, key); else { state.open = state.open === key ? null : key; render(); } }},
-      el("span", {class: "ic", "aria-hidden": "true"}, ICON[typ] || "•"),
-      s.n ? el("span", {class: "badge", style: `background:${markerColor(day, s)}`}, s.n) : el("span"),
-      el("span", {class: "time"}, toTime(toMin(s.t) + shift)),
-      el("span", {class: "txt"}, s.text)));
-    if (state.open === key) li.append(detail(p, s));
-    list.append(li);
+  const search = el("input", {type: "search", id: "map-search", "aria-label": "Find a place", placeholder: "Find a place"});
+  const canvas = el("div", {id: "interactive-map", "aria-label": "Map of the day"});
+  const legend = el("section", {class: "map-legend"}, search);
+  v.append(el("div", {class: "map-layout"}, canvas, legend));
+  const status = el("p", {class: "muted", id: "map-status"});
+  v.append(status);
+
+  const group = window.L ? L.featureGroup() : null;
+  if (window.L) {
+    liveMap = L.map(canvas, {scrollWheelZoom: false, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false}).setView([38.72, -9.15], 11);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'})
+      .on("tileerror", () => { status.textContent = "Street map needs internet. The list and the place pages work offline."; })
+      .addTo(liveMap);
+    group.addTo(liveMap);
+  } else canvas.replaceChildren(el("p", {class: "muted"}, "The map could not load. The list opens every place."));
+
+  const entries = [];
+  (day ? [day] : trip.days).forEach(d => {
+    const di = trip.days.indexOf(d) + 1;
+    if (!day) legend.append(el("h3", {}, "Day " + di + " | " + d.label + " | " + d.title));
+    const points = [];
+    d.stops.forEach((s, i) => {
+      const p = place(s.p);
+      const typ = s.type || (p ? p.type : "walk");
+      const color = markerColor(d, s);
+      const kids = [el("span", {class: "ic", "aria-hidden": "true"}, ICON[typ] || "•"),
+        s.n ? el("span", {class: "badge", style: "background:" + color}, s.n) : el("span", {class: "badge-gap"}),
+        el("span", {class: "time"}, stopTime(d, s)),
+        el("span", {class: "txt"}, (s.opt ? "Optional: " : "") + s.text, p && p.what ? el("small", {}, p.what) : null)];
+      const row = p ? el("button", {type: "button", class: "map-row" + (s.opt ? " opt" : ""), title: p.name, onclick: () => openPlace(s.p, d.id + ":" + i)}, ...kids)
+                    : el("div", {class: "map-row static" + (s.opt ? " opt" : "")}, ...kids);
+      legend.append(row);
+      let marker = null;
+      if (p && group) {
+        marker = L.marker([p.lat, p.lon], {icon: L.divIcon({className: "number-marker", html: "", iconSize: [34, 34]}), title: p.name, alt: p.name, keyboard: true}).addTo(group);
+        marker.getElement().textContent = s.n || ICON[typ] || "•";  // text node keeps the data escaped
+        marker.getElement().style.background = color;
+        marker.bindTooltip(el("span", {class: "tip"}, p.image ? el("img", {src: p.image, alt: ""}) : null,
+          el("b", {}, stopTime(d, s) + " | " + p.name + (s.opt ? " | Optional" : "")), el("br"), p.what || s.text), {direction: "top"});
+        marker.on("click", () => openPlace(s.p, d.id + ":" + i));
+        marker.on("mouseover", () => row.classList.add("hot"));
+        marker.on("mouseout", () => row.classList.remove("hot"));
+        row.addEventListener("mouseenter", () => marker.openTooltip());
+        row.addEventListener("mouseleave", () => marker.closeTooltip());
+        if (!s.opt) points.push([p.lat, p.lon]);
+      }
+      entries.push({marker, row, text: fold((p ? p.name + " " + (p.what || "") + " " + (p.address || "") : "") + " " + s.text)});
+    });
+    if (group && points.length > 1) L.polyline(points, {color: d.color, weight: 2, dashArray: "5 9", interactive: false}).addTo(liveMap);
   });
-  v.append(el("div", {class: "card"}, list));
+  if (group && group.getLayers().length) liveMap.fitBounds(group.getBounds(), {padding: [35, 35], maxZoom: 15});
+  search.oninput = () => {
+    const q = fold(search.value).trim();
+    entries.forEach(e => { const hit = e.text.includes(q); e.row.hidden = !hit; if (e.marker) e.marker.setOpacity(hit ? 1 : 0.15); });
+  };
 }
 
 function detail(p, s) {
@@ -209,6 +316,14 @@ function detail(p, s) {
     if (p.audio) st.append(el("p", {}, iact("a", {href: p.audio, target: "_blank", rel: "noopener"}, "listen", "Listen to this story")));
     d.append(st);
   } else if (p.audio) d.append(el("p", {}, iact("a", {href: p.audio, target: "_blank", rel: "noopener"}, "listen", "Listen to this story")));
+  if (p.wikiText && p.wikiText.length) d.append(el("details", {class: "story", open: true}, el("summary", {}, "About"),
+    ...p.wikiText.map(t => el("p", {}, t)),
+    el("p", {class: "muted"}, "From ", el("a", {href: p.wikiUrl, target: "_blank", rel: "noopener"}, "Wikipedia"), ", CC BY-SA.")));
+  if (p.gallery && p.gallery.length) d.append(el("div", {class: "gallery"}, p.gallery.map(g =>
+    el("figure", {}, el("a", {href: g.src, target: "_blank", title: "Open the photo"}, el("img", {src: g.src, alt: p.name, loading: "lazy"})),
+      el("figcaption", {}, el("a", {href: g.source, target: "_blank", rel: "noopener"}, g.credit))))));
+  if (p.links && p.links.length) d.append(el("div", {class: "acts more"}, p.links.map(l =>
+    iact("a", {href: l.url, target: "_blank", rel: "noopener"}, LINK_ICON[l.site] || "book", "Read more on " + l.site, l.site))));
   d.append(el("div", {class: "acts"}, navButtons(p)));
   return d;
 }
@@ -328,7 +443,7 @@ function openPlace(id,key="") {
 window.addEventListener("popstate",()=>{
   if(!trip)return;
   const tab=location.hash.slice(1);
-  if(["days","map","bookings","todo","settings"].includes(tab))state.tab=tab;
+  if(["days","bookings","todo","settings"].includes(tab))state.tab=tab;
   render();
 });
 function renderPlace(v,id,key) {
@@ -380,43 +495,4 @@ async function shareDay(day) {
   }
   try{await navigator.clipboard.writeText(text);banner("ok","The day summary was copied. Paste it in any message.");}
   catch{banner("warn","Sharing is not available in this browser. Use the WhatsApp button.");}
-}
-function renderMap(v) {
-  if(!window.L){v.append(el("p",{},"The map could not load. The Days list still opens every place."));return;}
-  const select=el("select",{"aria-label":"Map day"},el("option",{value:"all"},"Whole trip"),trip.days.map((d,i)=>el("option",{value:d.id},"Day "+(i+1)+" | "+d.label)));
-  select.value=mapScope;
-  select.onchange=()=>{mapScope=select.value;render();};
-  const search=el("input",{type:"search",id:"map-search","aria-label":"Find a place"});
-  v.append(el("div",{class:"map-toolbar"},el("h2",{},"Trip map"),el("label",{},"Show",select),el("label",{},"Find a place",search)));
-  const layout=el("div",{class:"map-layout"});
-  const canvas=el("div",{id:"interactive-map","aria-label":"Interactive trip map"});
-  const legend=el("section",{class:"map-legend"}); layout.append(canvas,legend);v.append(layout);
-  v.append(el("p",{class:"muted",id:"map-status"},"Numbered places open full details. Map streets need internet; places and stories remain available offline. Lines show the visit order, not walking or driving directions."));
-  liveMap=L.map(canvas,{scrollWheelZoom:false,zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false}).setView([38.72,-9.15],11);
-  const tiles=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'? <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(liveMap);
-  tiles.on("tileerror",()=>{$("map-status").textContent="Street map unavailable. Numbered places still work. Use Days for saved details or open Google Maps when connected.";});
-  const group=L.featureGroup().addTo(liveMap); const entries=[];
-  const days=trip.days.filter(d=>mapScope==="all"||d.id===mapScope);
-  days.forEach(day=>{
-    const di=trip.days.indexOf(day)+1;
-    legend.append(el("h3",{},"Day "+di+" | "+day.title));
-    const points=[];
-    day.stops.forEach((s,i)=>{
-      const p=place(s.p);if(!p)return;
-      const color=markerColor(day,s);const number=s.n || "?";
-      const marker=L.marker([p.lat,p.lon],{icon:L.divIcon({className:"number-marker",html:"",iconSize:[36,36]}),title:p.name+" | "+stopTime(day,s),alt:p.name,keyboard:true}).addTo(group);
-      // Text nodes keep all trip data escaped.
-      marker.getElement().textContent=number; marker.getElement().style.background=color;
-      marker.bindTooltip(el("span",{class:"tip"},p.image?el("img",{src:p.image,alt:""}):null,el("b",{},stopTime(day,s)+" | "+p.name+(s.opt?" | Optional":"")),el("br"),p.what||s.text),{direction:"top"});
-      marker.on("click",()=>openPlace(s.p,day.id+":"+i));
-      if(!s.opt)points.push([p.lat,p.lon]);
-      const row=el("button",{type:"button",class:"map-row",title:p.what||s.text,onclick:()=>openPlace(s.p,day.id+":"+i)},
-        el("span",{class:"badge",style:"background:"+color},number),el("span",{},stopTime(day,s)+" | "+p.name,el("small",{},(s.opt?"Optional | ":"")+(p.what||s.text))));
-      legend.append(row);entries.push({marker,row,text:fold(p.name+" "+(p.what||"")+" "+s.text+" "+(p.address||""))});
-    });
-    if(points.length>1)L.polyline(points,{color:day.color,weight:2,dashArray:"5 9",interactive:false}).addTo(liveMap);
-    legend.append(el("div",{class:"acts"},routeLinks(day)));
-  });
-  if(group.getLayers().length)liveMap.fitBounds(group.getBounds(),{padding:[35,35],maxZoom:15});
-  search.oninput=()=>{const q=fold(search.value).trim();entries.forEach(e=>{e.row.hidden=!e.text.includes(q);e.marker.setOpacity(e.text.includes(q)?1:0.15);});};
 }
