@@ -37,3 +37,7 @@ App name: Trips; suitcase icon, no destination initials. Trips is the first navi
 ## Address navigation, 16.12.2026
 
 On phone and desktop, the address text links to Google Maps and a Waze brand icon sits beside it. Do not repeat navigation below the place details or booking address. Coordinate-only places retain their navigation controls. The obsolete navigation-order setting is removed.
+
+## WB is the master store, 16.12.2026
+
+Yaron confirmed: all trip master files, including future and archived trips, belong in WB and its automatic daily backup. Manual export/import is not the backup workflow. Missing configuration must stop a build; never silently use project-local trip copies. Phone-local ticks, shifted times and archive preferences are not yet synchronized to WB; keep that limitation explicit until implemented.

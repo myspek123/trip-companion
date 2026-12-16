@@ -8,6 +8,7 @@ First trip: Portugal, 20.12.2026 to 24.12.2026.
 | What | Where | Public? |
 |---|---|---|
 | The editable trip data | Wiki `portugal-trip-december-2026-files/app-data/trip.json`, resolved by local `data/source-path.txt` | No |
+| Future trip master files | Same wiki `app-data/trips.json` | No |
 | The passphrase | Same wiki `app-data` folder | No |
 | Encrypted copy the app downloads | `docs/data.enc.json` (AES-256-GCM, PBKDF2-SHA256, 250,000 rounds) | Yes; confidentiality depends on passphrase strength |
 | The app | `docs/` (GitHub Pages) | Yes |
@@ -45,6 +46,8 @@ stop details, start-time shift and reset, bookings, ticks, navigation preference
 
 ## Backup
 
+Yaron confirmed on 16.12.2026: WB is the master store for every trip, including archived trips. Use the existing automatic daily wiki backup; manual export/import is not the backup workflow. The source resolver refuses missing configuration or any master source outside WB rather than falling back to project-local data. The future-trip collection is initialized inside the same wiki source folder.
+
 Approved by Yaron on 16.12.2026: editable trip data and the unlock passphrase now live in the wiki, under `wiki/resources/portugal-trip-december-2026-files/app-data/`. They fall within the existing daily WB vault backup and its existing retention and failure reporting. No extra scheduled backup or protected-folder access was added. This change verifies inclusion in the vault, not completion of the next scheduled archive.
 
 The local, git-ignored `data/source-path.txt` resolves the canonical source for all build, map and audio tools. Edit that source `trip.json`; the old project-local copies are retained for recovery, not used when the configuration exists. The app still downloads only encrypted data. Browser checklist ticks, navigation preference and start-time changes are device-local and are not included in this file backup.
@@ -67,7 +70,7 @@ Installed and unlocked on Yaron's S20 FE (SM_G781B), 16.12.2026; standalone laun
 
 ## Trip library
 
-The app and phone launcher are named Trips, with a suitcase icon. The Trips section has Active and Archived lists. Archiving keeps every itinerary, place, photograph reference and booking available; click the archived trip to open it, or restore it to Active. Nothing archives automatically after a date.
+The app and published manifest are named Trips, with a suitcase icon. Refreshing the existing S20 launcher identity is still pending; the old wrapper was retained/restored with saved browser data preserved. The Trips section has Active and Archived lists. Archiving keeps every itinerary, place, photograph reference and booking available; click the archived trip to open it, or restore it to Active. Nothing archives automatically after a date.
 
 Future trips are agent-managed in `trips.json` next to the canonical wiki `trip.json`, within the same approved wiki daily backup scope and retention/failure reporting. `tools/trips.py` creates, lists, renames, archives, restores and explicitly deletes these records by stable ID; source changes are versioned in the sibling `trip-library-history` folder. No new trip is created merely to demonstrate the feature. Run build and both browser suites, then publish. Add itinerary details to that trip record using the same days/places/bookings/todo schema as Portugal. Creation directly on the phone and Google Sheet sync are not implemented.
 
