@@ -235,7 +235,8 @@ function renderDays(v) {
   const day = state.day === "all" ? null : trip.days.find(d => d.id === state.day);
   if (day && day.stops.length) {
     const shift = Number(localStorage.getItem(LS.shift(day.id)) || 0);
-    const base = toMin(day.stops[0].t);
+    const firstSuggested = day.stops.find(s => !stopIsFixed(s)) || day.stops[0];
+    const base = toMin(firstSuggested.t);
     const startInput = el("input", {type: "time", value: toTime(base + shift), "aria-label": "Start time of the day"});
     startInput.addEventListener("change", () => {
       if (!startInput.value) return;
@@ -476,10 +477,14 @@ function renderPlace(v,id,key) {
     ...trip.bookings.filter(b=>b.place===id).map(b=>el("section",{},el("h3",{},b.title),el("p",{},b.when),el("ul",{},b.lines.map(x=>el("li",{},x)))))
   ));
 }
-function stopTime(day,s) {
-  const fixed = s.fixed === true || /^Check out by\b|^Return the car$/i.test(s.text || "");
-  return fixed ? s.t : toTime(toMin(s.t)+Number(localStorage.getItem(LS.shift(day.id))||0));
+function stopIsFixed(s) {
+  const p = place(s.p);
+  return s.fixed === true || s.type === "air" || p?.type === "air" || /^Check out by\b|^Return the car$/i.test(s.text || "");
 }
+function stopTime(day,s) {
+  return stopIsFixed(s) ? s.t : toTime(toMin(s.t)+Number(localStorage.getItem(LS.shift(day.id))||0));
+}
+
 function routeUrls(day) {
   const pts=day.stops.filter(s=>!s.opt && place(s.p)).map(s=>place(s.p));
   const clean=pts.filter((p,i)=>!i || p.lat!==pts[i-1].lat || p.lon!==pts[i-1].lon);

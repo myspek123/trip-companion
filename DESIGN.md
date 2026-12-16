@@ -41,3 +41,7 @@ On phone and desktop, the address text links to Google Maps and a Waze brand ico
 ## WB is the master store, 16.12.2026
 
 Yaron confirmed: all trip master files, including future and archived trips, belong in WB and its automatic daily backup. Manual export/import is not the backup workflow. Missing configuration must stop a build; never silently use project-local trip copies. Phone-local ticks, shifted times and archive preferences are not yet synchronized to WB; keep that limitation explicit until implemented.
+
+## Prepared phone refresh, 16.12.2026
+
+Manifest and browser icons use versioned suitcase assets, preserving the existing app identity. Start time controls the first flexible stop; arrival/departure flights, airport commitments, explicit fixed entries, checkout deadlines and car return stay fixed. Preserve existing per-device offsets and ticks. Verify launcher on the physical S20 after update.

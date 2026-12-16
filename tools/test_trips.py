@@ -7,12 +7,13 @@ from trips import validate
 ROOT=Path(__file__).resolve().parent.parent
 
 def run():
+    (ROOT/"test-shots").mkdir(exist_ok=True)
     count=0
     def check(value,label):
         nonlocal count
         assert value,label
         count+=1;print("PASS",label)
-    primary={"trip":{"title":"Sample trip","dates":"01.01.2027 to 02.01.2027"},"days":[{"id":"d1","date":"2027-01-01","label":"01.01.2027","title":"Sample day","color":"#3F6587","stops":[{"t":"09:00","text":"Walk","type":"walk"}]}],"places":{},"bookings":[],"todo":[{"id":"same","text":"Sample item"}]}
+    primary={"trip":{"title":"Sample trip","dates":"01.01.2027 to 02.01.2027"},"days":[{"id":"d1","date":"2027-01-01","label":"01.01.2027","title":"Sample day","color":"#3F6587","stops":[{"t":"07:30","text":"Flight","type":"air"},{"t":"09:00","text":"Walk","type":"walk"}]}],"places":{},"bookings":[],"todo":[{"id":"same","text":"Sample item"}]}
     other=json.loads(json.dumps(primary));other["trip"]={"id":"other-trip","title":"Another trip","dates":"03.01.2027"}
     empty={"trip":{"id":"future-trip","title":"Future trip","notes":"Saved planning notes"},"days":[],"places":{},"bookings":[],"todo":[]}
     bundle={**primary,"library":[other,empty]}
@@ -30,8 +31,9 @@ def run():
         # Seed storage made by the previous single-trip version.
         page.evaluate("d=>{localStorage.setItem('tc.data',JSON.stringify(d));localStorage.setItem('tc.tab','days');localStorage.setItem('tc.day','d1');localStorage.setItem('tc.shift.d1','60');localStorage.setItem('tc.ticks',JSON.stringify({same:'saved'}));}",primary)
         page.reload();page.wait_for_selector('.daychips')
-        check(page.locator('.map-row .time').first.inner_text()=="10:00","old-version start time is preserved")
+        check(page.locator('.map-row .time').nth(1).inner_text()=="10:00","old-version start time is preserved")
         check(page.title()=="Trips","app is named Trips")
+        check(page.locator('.map-row .time').first.inner_text()=="07:30","saved offsets never shift a flight")
         page.evaluate("d=>{localStorage.setItem('tc.data',JSON.stringify(d));start(d)}",bundle)
         def nav(tab):
             page.click('#btn-menu');page.click('#tabs button[data-tab='+tab+']')
@@ -43,11 +45,11 @@ def run():
         page.reload();page.wait_for_selector('.trip-library-row')
         check(page.locator('.trip-open').count()==1,"archive view and status survive reload")
         page.locator('.trip-open').click();page.wait_for_selector('.daychips')
-        check(page.locator('.map-row .time').first.inner_text()=="10:00","archived trip opens its preserved itinerary")
+        check(page.locator('.map-row .time').nth(1).inner_text()=="10:00","archived trip opens its preserved itinerary")
         nav('trips');page.click("button[title='Restore Sample trip']");page.get_by_role('button',name='Active',exact=True).click()
         check(page.locator('.trip-library-row').count()==3,"restore returns trip to Active")
         page.locator('.trip-open').filter(has_text='Another trip').click()
-        check(page.locator('.map-row .time').first.inner_text()=="09:00","different trips have independent shifted times")
+        check(page.locator('.map-row .time').nth(1).inner_text()=="09:00","different trips have independent shifted times")
         nav('todo');check(not page.locator('.todo input').first.is_checked(),"same task ID in another trip does not inherit ticks")
         page.locator('.todo input').first.check()
         nav('trips');page.locator('.trip-open').filter(has_text='Sample trip').click();nav('todo')

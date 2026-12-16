@@ -1,13 +1,14 @@
 {
   "name": "Trips",
   "short_name": "Trips",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#EEF3F8",
   "theme_color": "#FFFFFF",
   "icons": [
-    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+    {"src": "trips-icon-v1-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "trips-icon-v1-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
   ]
 }

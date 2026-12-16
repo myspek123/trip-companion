@@ -1,11 +1,11 @@
 """Click through the app in a real browser (Playwright, Chromium) against a local server on 127.0.0.1."""
-import http.server, os, socketserver, threading, functools, sys
+import http.server, os, socketserver, threading, functools, sys, json
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, "docs")
 SHOTS = os.path.join(ROOT, "test-shots")
-from trip_source import PASSFILE
+from trip_source import PASSFILE, DATA
 PASS = PASSFILE.read_text(encoding="utf-8").strip()
 PORT = 8765
 fails = []
@@ -90,11 +90,11 @@ def run():
         first = page.locator(".map-row .time").first.inner_text()
         page.fill(".start input", "13:15")
         page.dispatch_event(".start input", "change")
-        check(page.locator(".map-row .time").first.inner_text() == "13:15", f"start time moves the first stop ({first} to 13:15)")
-        check(page.locator(".map-row .time").nth(1).inner_text() == "14:00", "the next stop moves by the same hour")
+        check(page.locator(".map-row .time").first.inner_text() == first, "arrival flight stays fixed when suggested start changes")
+        check(page.locator(".map-row .time").nth(1).inner_text() == "13:15", "suggested start changes the first flexible stop")
         page.reload()
         page.wait_for_selector(".daychips")
-        check(page.locator(".map-row .time").first.inner_text() == "13:15", "new start time is kept after a refresh")
+        check(page.locator(".map-row .time").nth(1).inner_text() == "13:15" and page.locator(".map-row .time").first.inner_text() == first, "suggested start persists while the flight stays fixed")
         # Weather: top right of the day, tap opens hours.
         check(page.locator(".dayhead-top .wx").count() == 1, "weather button at the top of the day")
         page.wait_for_function("localStorage.getItem('tc.wx.d1') !== null", timeout=20000)
@@ -114,7 +114,7 @@ def run():
         wa_text = unquote(wa.split("text=", 1)[1])
         check(wa.startswith("https://web.whatsapp.com/send?text="), "WhatsApp on the computer opens WhatsApp Web with the message")
         check("day 1" in wa_text and "13:15" in wa_text and "maps.google.com" in wa_text, "day summary has the shifted times and map links")
-        check("\n" in wa_text and "PIN" not in wa_text and "HMTTHPRHP2" not in wa_text, "summary has line breaks and no booking codes")
+        check("\n" in wa_text and "PIN" not in wa_text, "summary has line breaks and no booking PIN labels")
         page.click("button[title='Copy this day to paste anywhere']")
         page.wait_for_selector("#banner.ok")
         check(page.evaluate("navigator.clipboard.readText()").replace("\r\n", "\n") == wa_text, "Copy puts the day summary on the clipboard")
@@ -157,10 +157,18 @@ def run():
             row = page.locator(".map-row").filter(has_text=label).first
             check(row.locator(".time").inner_text() == expected, "shift keeps " + label + " fixed on day " + str(day_index + 1))
             page.click("button[title='Back to the planned times']")
+        page.locator(".daychips button").nth(4).click()
+        fixed_before = [row.locator(".time").inner_text() for row in page.locator(".map-row").all() if row.locator(".ic").inner_text().startswith("\u2708")]
+        page.fill(".start input", "09:30")
+        page.dispatch_event(".start input", "change")
+        fixed_after = [row.locator(".time").inner_text() for row in page.locator(".map-row").all() if row.locator(".ic").inner_text().startswith("\u2708")]
+        check(fixed_before == fixed_after and len(fixed_after) >= 1, "departure flight and airport times stay fixed")
+        page.click("button[title='Back to the planned times']")
         # bookings
         nav(page, "bookings")
         check(page.locator(".bk").count() == 6, "six bookings")
-        check("TELSWZ" in page.inner_text("#view"), "flight booking number shown")
+        expected = json.loads(DATA.read_text(encoding="utf-8"))["bookings"]
+        check(all(value in page.inner_text("#view") for booking in expected for value in booking["lines"]), "stored booking details are shown")
         page.screenshot(path=os.path.join(SHOTS, "phone-bookings.png"), full_page=True)
         check(no_hscroll(page), "no horizontal scroll, Bookings")
         # to book

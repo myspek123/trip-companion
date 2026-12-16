@@ -7,7 +7,6 @@ Then build, verify and publish. No browser data is uploaded by this tool.
 """
 import argparse, json, uuid, datetime
 from pathlib import Path
-from trip_source import DATA
 PRIMARY_ID = "portugal-2026-12"
 
 def validate(entries):
@@ -25,7 +24,7 @@ def validate(entries):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--source-dir",type=Path,default=DATA.parent)
+    p.add_argument("--source-dir",type=Path)
     subs=p.add_subparsers(dest="action",required=True)
     subs.add_parser("list")
     for action in ("add","update"):
@@ -33,7 +32,11 @@ def main():
     for action in ("archive","restore","delete"):
         a=subs.add_parser(action);a.add_argument("id")
         if action=="delete":a.add_argument("--confirm-id",required=True)
-    a=p.parse_args();target=a.source_dir/"trips.json"
+    a=p.parse_args()
+    if a.source_dir is None:
+        from trip_source import DATA
+        a.source_dir=DATA.parent
+    target=a.source_dir/"trips.json"
     entries=validate(json.loads(target.read_text(encoding="utf-8"))) if target.exists() else []
     if a.action=="list":
         for d in entries: print(d["trip"]["id"],d["trip"]["title"],"archived" if d["trip"].get("archived") else "active")

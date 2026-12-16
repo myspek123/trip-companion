@@ -7,12 +7,12 @@
 """
 import base64, hashlib, json, os, re, secrets, sys
 from xml.sax.saxutils import escape
+from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.hazmat.primitives import hashes
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-from trip_source import DATA, PASSFILE
 DOCS = os.path.join(ROOT, "docs")
 EXPORTS = os.path.join(ROOT, "exports")
 ITER = 250_000
@@ -21,6 +21,7 @@ WORDS = ("lisboa tram fado castelo sintra pena cascais obidos tejo belem alfama 
 
 
 def passphrase():
+    from trip_source import PASSFILE
     if os.path.exists(PASSFILE):
         return open(PASSFILE, encoding="utf-8").read().strip()
     p = "-".join(secrets.choice(WORDS) for _ in range(4)) + "-" + str(secrets.randbelow(90) + 10)
@@ -68,9 +69,11 @@ def icons():
         dr.rounded_rectangle(box([.40,.22,.60,.34]),radius=round(size*.025),outline='white',width=round(size*.03))
         for x in (.35,.65): dr.line(box([x,.34,x,.74]),fill='#9BB2CB',width=round(size*.03))
         im.save(os.path.join(DOCS, f"icon-{size}.png"))
+        im.save(os.path.join(DOCS, f"trips-icon-v1-{size}.png"))
 
 
 def main():
+    from trip_source import DATA
     raw = open(DATA, "rb").read()
     d = json.loads(raw)
     library = DATA.parent / "trips.json"
@@ -83,20 +86,10 @@ def main():
     os.makedirs(EXPORTS, exist_ok=True)
     open(os.path.join(EXPORTS, "portugal-trip.kml"), "w", encoding="utf-8").write(kml(d))
     icons()
-    h = hashlib.sha256(published)
-    for name in ("app.js", "style.css", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"):
-        h.update(open(os.path.join(DOCS, name), "rb").read())
-    sw_source = open(os.path.join(DOCS, "sw.js"), encoding="utf-8").read()
-    h.update(re.sub(r'const VERSION = "[^"]*";', 'const VERSION = "";', sw_source).encode("utf-8"))
-    for i in range(1, 6):
-        mp = os.path.join(DOCS, "maps", f"day-{i}.png")
-        if os.path.exists(mp):
-            h.update(open(mp, "rb").read())
-    sw = os.path.join(DOCS, "sw.js")
-    s = open(sw, encoding="utf-8").read()
-    s = re.sub(r'const VERSION = "[^"]*";', f'const VERSION = "tc-{h.hexdigest()[:10]}";', s)
-    open(sw, "w", encoding="utf-8").write(s)
-    print("built", len(d["places"]), "places,", len(d["days"]), "days; cache", h.hexdigest()[:10])
+    from stamp_cache import stamp
+    version = stamp(Path(DOCS))
+    print("built", len(d["places"]), "places,", len(d["days"]), "days; cache", version)
+
 
 
 if __name__ == "__main__":

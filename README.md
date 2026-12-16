@@ -89,3 +89,13 @@ The encrypted download includes the whole collection. Existing single-trip brows
 Additional validation: `py -3 tools/test_trips.py` uses invented trips to check old-storage migration, archive/reopen/restore, per-trip isolation and source management.
 
 Address navigation: the address text opens Google Maps, with a Waze icon alongside it on phone and desktop, including Bookings. Repeated bottom navigation buttons are omitted when an address is shown. Places without an address retain coordinate-based navigation. Navigation-order settings are no longer shown.
+
+## Cloud code maintenance and prepared S20 release
+
+Code-only fixes can be tested without WB or the trip passphrase: install `requirements-cloud.txt`, install Playwright Chrome, then run `node --check docs/app.js`, `node --check docs/sw.js` and `python tools/test_trips.py`. After a code change run `python tools/stamp_cache.py`; `--check` verifies the cache version. The stamper never opens the wiki or decrypts the trip. Only `tools/build.py` publishes changes to private trip data and therefore requires WB. Existing local full-data checks remain in tools/test_app.py.
+
+The GitHub workflow checks pull requests and main, and its deployment job depends on successful synthetic browser checks. GitHub Pages must use GitHub Actions for that gate to control publication. A cloud chat still needs a write-enabled connection scoped to this repository; a repository-reading connection alone does not establish editing access. Actual Claude/ChatGPT account access is not yet verified. Prefer a branch/PR, inspect checks, and keep changes reversible. No trip passphrase or account-wide token belongs in GitHub or the travel document. Review/revoke temporary cloud access after the trip.
+
+The prepared phone release uses versioned suitcase icons (`trips-icon-v1-192.png` and `trips-icon-v1-512.png`) and a stable manifest identity. The actual S20 launcher still needs its update checked on the connected phone; no manifest change alone proves that it changed. Arrival/departure flights and airport commitments now stay fixed when the first suggested start time changes.
+
+`tools/prepare_travel_doc.py` prepares a private itinerary draft in WB for the approved temporary Google Doc, preserves an existing Trip notes section and excludes booking credentials. It does not create, share or synchronize a Google Doc. That cloud connection and automatic note reconciliation remain to be implemented and verified.
