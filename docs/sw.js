@@ -1,10 +1,11 @@
 /* Offline cache. VERSION is rewritten by tools/build.py on every build. */
-const VERSION = "tc-80d1286d73";
+const VERSION = "tc-760029b56c";
+const IMAGES = ["img/alfama-lanes.jpg", "img/bairro-alto.jpg", "img/boca-inferno.jpg", "img/cabo-roca.jpg", "img/carmo.jpg", "img/castelo.jpg", "img/chiado.jpg", "img/cidadela.jpg", "img/comercio.jpg", "img/foz-arelho.jpg", "img/jeronimos.jpg", "img/lagoa-obidos.jpg", "img/lx-factory.jpg", "img/memorial-1506.jpg", "img/obidos-walls.jpg", "img/padrao.jpg", "img/pasteis.jpg", "img/paula-rego.jpg", "img/pena.jpg", "img/portas-sol.jpg", "img/regaleira.jpg", "img/rossio.jpg", "img/rua-augusta.jpg", "img/santa-justa.jpg", "img/sao-domingos.jpg", "img/sao-pedro.jpg", "img/se.jpg", "img/sintra-town.jpg", "img/torre-belem.jpg", "img/tram-stop.jpg", "img/vila-natal.jpg"];
 const SHELL = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png",
   "leaflet.js", "leaflet.css", "data.enc.json", "maps/day-1.png", "maps/day-2.png", "maps/day-3.png", "maps/day-4.png", "maps/day-5.png"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.concat(IMAGES))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))

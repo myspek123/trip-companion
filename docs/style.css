@@ -132,3 +132,11 @@ a{color:var(--blue);font-weight:500}
 .act.danger{color:var(--red)}
 .tabs svg{width:20px;height:20px;flex:0 0 20px}
 @media(max-width:560px){.tabs button{flex-direction:column;gap:2px;font-size:12px;min-height:52px;padding:4px 2px}.tabs button .count{position:absolute;margin:-30px 0 0 34px;font-size:12px;padding:0 6px}.tabs button{position:relative}}
+
+/* Place photos (Wikimedia Commons, credited). */
+.photo{margin:4px 0 14px}
+.photo img{display:block;width:100%;max-height:420px;object-fit:cover;border-radius:12px;background:#F1F3F4}
+.photo figcaption{font-size:12px;color:var(--muted);margin-top:6px}
+.photo figcaption a{color:var(--muted);font-weight:400}
+.tip img{display:block;width:240px;height:130px;object-fit:cover;border-radius:8px;margin:0 0 6px}
+.tip b{font-weight:500}

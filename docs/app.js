@@ -192,6 +192,9 @@ function detail(p, s) {
   const d = el("div", {class: "detail"});
   if(s && s.text) d.append(el("p", {class:"muted"}, s.text));
   if (!p) { d.append(el("p", {class: "muted"}, "No place details for this item.")); return d; }
+  if (p.image) d.append(el("figure", {class: "photo"},
+    el("img", {src: p.image, alt: p.name, loading: "lazy"}),
+    p.imageCredit ? el("figcaption", {}, "Photo: ", p.imageSource ? el("a", {href: p.imageSource, target: "_blank", rel: "noopener"}, p.imageCredit) : p.imageCredit) : null));
   if (p.what) d.append(el("p", {}, p.what));
   const facts = el("dl", {class: "facts"});
   const add = (k, v) => { if (v) facts.append(el("dt", {}, k), el("dd", {}, v)); };
@@ -404,7 +407,7 @@ function renderMap(v) {
       const marker=L.marker([p.lat,p.lon],{icon:L.divIcon({className:"number-marker",html:"",iconSize:[36,36]}),title:p.name+" | "+stopTime(day,s),alt:p.name,keyboard:true}).addTo(group);
       // Text nodes keep all trip data escaped.
       marker.getElement().textContent=number; marker.getElement().style.background=color;
-      marker.bindTooltip(el("span",{},stopTime(day,s)+" | "+p.name+(s.opt?" | Optional":""),el("br"),p.what||s.text),{direction:"top"});
+      marker.bindTooltip(el("span",{class:"tip"},p.image?el("img",{src:p.image,alt:""}):null,el("b",{},stopTime(day,s)+" | "+p.name+(s.opt?" | Optional":"")),el("br"),p.what||s.text),{direction:"top"});
       marker.on("click",()=>openPlace(s.p,day.id+":"+i));
       if(!s.opt)points.push([p.lat,p.lon]);
       const row=el("button",{type:"button",class:"map-row",title:p.what||s.text,onclick:()=>openPlace(s.p,day.id+":"+i)},
