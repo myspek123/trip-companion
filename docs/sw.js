@@ -1,7 +1,7 @@
 /* Offline cache. VERSION is rewritten by tools/build.py on every build. */
-const VERSION = "tc-e8fc8c0431";
+const VERSION = "tc-c41e603b39";
 const SHELL = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png",
-  "data.enc.json", "maps/day-1.png", "maps/day-2.png", "maps/day-3.png", "maps/day-4.png", "maps/day-5.png"];
+  "leaflet.js", "leaflet.css", "data.enc.json", "maps/day-1.png", "maps/day-2.png", "maps/day-3.png", "maps/day-4.png", "maps/day-5.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -17,7 +17,7 @@ self.addEventListener("fetch", e => {
     // Network first so the plan stays fresh; the cached copy when offline.
     e.respondWith(fetch(e.request).then(r => {
       const copy = r.clone();
-      caches.open(VERSION).then(c => c.put("data.enc.json", copy));
+      caches.open(VERSION).then(c => c.put("leaflet.js", "leaflet.css", "data.enc.json", copy));
       return r;
     }).catch(() => caches.match("data.enc.json").then(hit => hit && hit.blob().then(body =>
       new Response(body, {headers: {"Content-Type": "application/json", "X-From-Cache": "1"}})))));

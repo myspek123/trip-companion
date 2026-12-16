@@ -8,6 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="leaflet.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,6 +20,7 @@
 </header>
 <nav class="tabs" id="tabs" hidden>
   <button type="button" data-tab="days" class="active">Days</button>
+  <button type="button" data-tab="map">Map</button>
   <button type="button" data-tab="bookings">Bookings</button>
   <button type="button" data-tab="todo">To book <span id="todo-count" class="count" hidden></span></button>
   <button type="button" data-tab="settings" aria-label="Settings" title="Settings">
@@ -37,6 +39,7 @@
   </section>
   <section id="view"></section>
 </main>
+<script src="leaflet.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

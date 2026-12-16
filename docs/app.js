@@ -11,6 +11,9 @@ const ICON = {air: "✈️", car: "🚗", hist: "🏛️", church: "⛪", castle
 const GREY = "#7A7A7A", HOME = "#222222";
 
 let trip = null;
+let liveMap = null;
+let mapScope = "all";
+let returnHash = "";
 let state = {tab: localStorage.getItem(LS.tab) || "days", day: localStorage.getItem(LS.day) || "", open: null};
 
 const $ = id => document.getElementById(id);
@@ -92,8 +95,11 @@ function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === state.tab));
   const open = trip.todo.filter(t => !ticks()[t.id]).length;
   const c = $("todo-count"); c.textContent = open; c.hidden = !open;
+  if (liveMap) { liveMap.remove(); liveMap = null; }
   const v = $("view"); v.replaceChildren();
-  ({days: renderDays, bookings: renderBookings, todo: renderTodo, settings: renderSettings})[state.tab](v);
+  const route = location.hash.match(/^#place\/([^/]+)(?:\/(.*))?$/);
+  if (route && place(decodeURIComponent(route[1]))) { renderPlace(v, decodeURIComponent(route[1]), decodeURIComponent(route[2] || "")); return; }
+  ({map: renderMap, days: renderDays, bookings: renderBookings, todo: renderTodo, settings: renderSettings})[state.tab](v);
 }
 
 function defaultDay() {
@@ -130,10 +136,11 @@ function renderDays(v) {
         shift ? el("button", {type: "button", class: "act", title: "Back to the planned times", "aria-label": "Back to the planned times",
           onclick: () => { localStorage.removeItem(LS.shift(day.id)); render(); }}, "↺") : null)),
     el("div", {class: "acts"},
-      day.map ? el("a", {class: "act", href: day.map, target: "_blank", title: "Map of the day", "aria-label": "Map of the day"}, "🗺️ Map") : null,
-      dayRoute(day) ? el("a", {class: "act", href: dayRoute(day), target: "_blank", rel: "noopener", title: "The whole day in Google Maps", "aria-label": "The whole day in Google Maps"}, "📍 Day route") : null,
+      el("button", {class:"act",type:"button",title:"Map of the day",onclick:()=>{mapScope=day.id;switchTab("map");}}, "Map"),
+      el("button", {class:"act",type:"button",onclick:()=>{mapScope=day.id;switchTab("map");}}, "Routes"),
       day.audio ? el("a", {class: "act", href: day.audio, target: "_blank", rel: "noopener", title: "Listen to the stories of the day", "aria-label": "Listen to the stories of the day"}, "🎧 Listen") : null));
   v.append(head);
+  if (shift) v.append(el("p", {class:"banner warn"}, "Suggested visit times shifted. Flights, car return, opening hours and any reserved entry times stay fixed. Check these before leaving."));
 
   const list = el("ul", {class: "stops"});
   day.stops.forEach((s, i) => {
@@ -142,7 +149,7 @@ function renderDays(v) {
     const key = day.id + ":" + i;
     const li = el("li", {class: "stop" + (s.opt ? " opt" : "")});
     li.append(el("button", {type: "button", "aria-expanded": state.open === key ? "true" : "false",
-      onclick: () => { state.open = state.open === key ? null : key; render(); }},
+      title: p ? p.name + ": " + (p.what || s.text) : s.text, onclick: () => { if (p) openPlace(s.p, key); else { state.open = state.open === key ? null : key; render(); } }},
       el("span", {class: "ic", "aria-hidden": "true"}, ICON[typ] || "•"),
       s.n ? el("span", {class: "badge", style: `background:${markerColor(day, s)}`}, s.n) : el("span"),
       el("span", {class: "time"}, toTime(toMin(s.t) + shift)),
@@ -155,18 +162,19 @@ function renderDays(v) {
 
 function detail(p, s) {
   const d = el("div", {class: "detail"});
+  if(s && s.text) d.append(el("p", {class:"muted"}, s.text));
   if (!p) { d.append(el("p", {class: "muted"}, "No place details for this item.")); return d; }
   if (p.what) d.append(el("p", {}, p.what));
   const facts = el("dl", {class: "facts"});
   const add = (k, v) => { if (v) facts.append(el("dt", {}, k), el("dd", {}, v)); };
   add("Hours", p.hours);
   add("Price", p.price);
-  add("Address", p.address);
+  if(p.address) add("Address", el("a", {href:gmapsUrl(p),target:"_blank",rel:"noopener"},p.address));
   if (p.phone) add("Phone", el("a", {href: telUrl(p.phone)}, fmtPhone(p.phone)));
   if (p.web) add("Web", el("a", {href: p.web, target: "_blank", rel: "noopener"}, p.web.replace(/^https?:\/\//, "").replace(/\/$/, "")));
   if (facts.childNodes.length) d.append(facts);
   if (p.story) {
-    const st = el("details", {class: "story"}, el("summary", {}, "History and stories"), el("p", {}, p.story));
+    const st = el("details", {class: "story", open:true}, el("summary", {}, "History and stories"), el("p", {}, p.story));
     if (p.audio) st.append(el("p", {}, el("a", {href: p.audio, target: "_blank", rel: "noopener"}, "🎧 Listen")));
     d.append(st);
   } else if (p.audio) d.append(el("p", {}, el("a", {href: p.audio, target: "_blank", rel: "noopener"}, "🎧 Listen")));
@@ -259,7 +267,8 @@ async function unlock(ev) {
 
 function start(data) {
   trip = data;
-  $("title").textContent = trip.trip.title + " " + trip.trip.dates.replace(" to ", " to ");
+  $("title").textContent = trip.trip.title;
+  document.title = trip.trip.title + " | Trip companion";
   $("unlock").hidden = true; $("tabs").hidden = false;
   render();
 }
@@ -268,10 +277,87 @@ document.addEventListener("DOMContentLoaded", () => {
   $("unlock-form").addEventListener("submit", unlock);
   $("btn-sync").addEventListener("click", () => localStorage.getItem(LS.pass) ? sync(true) : banner("warn", "Unlock the trip first."));
   document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => {
-    state.tab = b.dataset.tab; state.open = null; localStorage.setItem(LS.tab, state.tab); banner(null); render(); window.scrollTo(0, 0);
+    switchTab(b.dataset.tab);
   }));
   const saved = localStorage.getItem(LS.data);
-  if (saved) { start(JSON.parse(saved)); if (navigator.onLine) sync(false); }
+  if (saved) { try { start(JSON.parse(saved)); if (navigator.onLine) sync(false); } catch { banner("err","The saved plan could not be opened. Unlock again to download a fresh copy."); $("unlock").hidden=false; } }
   else $("unlock").hidden = false;
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => banner("warn", "Offline mode could not be switched on in this browser."));
 });
+
+function switchTab(tab) {
+  state.tab=tab; state.open=null; localStorage.setItem(LS.tab,tab);
+  history.pushState(null,"","#"+tab); banner(null); render(); window.scrollTo(0,0);
+}
+function openPlace(id,key="") {
+  returnHash=location.hash || "#"+state.tab;
+  history.pushState(null,"","#place/"+encodeURIComponent(id)+"/"+encodeURIComponent(key));
+  render(); window.scrollTo(0,0);
+}
+window.addEventListener("popstate",()=>{
+  if(!trip)return;
+  const tab=location.hash.slice(1);
+  if(["days","map","bookings","todo","settings"].includes(tab))state.tab=tab;
+  render();
+});
+function renderPlace(v,id,key) {
+  const p=place(id); const [dayId,index]=key.split(":");
+  const day=trip.days.find(d=>d.id===dayId); const stop=day?.stops[Number(index)];
+  v.append(el("button",{class:"act",onclick:()=>{if(returnHash)history.back();else switchTab("days");}},"Back"));
+  v.append(el("article",{class:"place-page card"},el("h2",{},p.name),
+    stop ? el("p",{class:"muted"},day.label+" | "+stop.t+(stop.opt?" | Optional":"")) : null,
+    detail(p,stop),
+    ...trip.bookings.filter(b=>b.place===id).map(b=>el("section",{},el("h3",{},b.title),el("p",{},b.when),el("ul",{},b.lines.map(x=>el("li",{},x)))))
+  ));
+}
+function routeLinks(day) {
+  const pts=day.stops.filter(s=>!s.opt && place(s.p)).map(s=>place(s.p));
+  const clean=pts.filter((p,i)=>!i || p.lat!==pts[i-1].lat || p.lon!==pts[i-1].lon);
+  const links=[];
+  // Three waypoints is supported by mobile Google Maps. Every stop is retained.
+  for(let i=0;i<clean.length-1;i+=4){
+    const chunk=clean.slice(i,i+5); const coord=p=>p.lat+","+p.lon;
+    const params=new URLSearchParams({api:"1",origin:coord(chunk[0]),destination:coord(chunk.at(-1)),travelmode:day.travel||"driving"});
+    if(chunk.length>2)params.set("waypoints",chunk.slice(1,-1).map(coord).join("|"));
+    links.push(el("a",{class:"act",target:"_blank",rel:"noopener",href:"https://www.google.com/maps/dir/?"+params},"Google Maps | part "+(links.length+1)));
+  }return links;
+}
+function renderMap(v) {
+  if(!window.L){v.append(el("p",{},"The map could not load. The Days list still opens every place."));return;}
+  const select=el("select",{"aria-label":"Map day"},el("option",{value:"all"},"Whole trip"),trip.days.map((d,i)=>el("option",{value:d.id},"Day "+(i+1)+" | "+d.label)));
+  select.value=mapScope;
+  select.onchange=()=>{mapScope=select.value;render();};
+  const search=el("input",{type:"search",id:"map-search","aria-label":"Find a place"});
+  v.append(el("div",{class:"map-toolbar"},el("h2",{},"Trip map"),el("label",{},"Show",select),el("label",{},"Find a place",search)));
+  const layout=el("div",{class:"map-layout"});
+  const canvas=el("div",{id:"interactive-map","aria-label":"Interactive trip map"});
+  const legend=el("section",{class:"map-legend"}); layout.append(canvas,legend);v.append(layout);
+  v.append(el("p",{class:"muted",id:"map-status"},"Numbered places open full details. Map streets need internet; places and stories remain available offline. Lines show the visit order, not walking or driving directions."));
+  liveMap=L.map(canvas,{scrollWheelZoom:false,zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false}).setView([38.72,-9.15],11);
+  const tiles=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'? <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(liveMap);
+  tiles.on("tileerror",()=>{$("map-status").textContent="Street map unavailable. Numbered places still work. Use Days for saved details or open Google Maps when connected.";});
+  const group=L.featureGroup().addTo(liveMap); const entries=[];
+  const days=trip.days.filter(d=>mapScope==="all"||d.id===mapScope);
+  days.forEach(day=>{
+    const di=trip.days.indexOf(day)+1;
+    legend.append(el("h3",{},"Day "+di+" | "+day.title));
+    const points=[];
+    day.stops.forEach((s,i)=>{
+      const p=place(s.p);if(!p)return;
+      const color=markerColor(day,s);const number=s.n || "?";
+      const marker=L.marker([p.lat,p.lon],{icon:L.divIcon({className:"number-marker",html:"",iconSize:[36,36]}),title:p.name+" | "+s.t,alt:p.name,keyboard:true}).addTo(group);
+      // Text nodes keep all trip data escaped.
+      marker.getElement().textContent=number; marker.getElement().style.background=color;
+      marker.bindTooltip(el("span",{},s.t+" | "+p.name+(s.opt?" | Optional":""),el("br"),p.what||s.text),{direction:"top"});
+      marker.on("click",()=>openPlace(s.p,day.id+":"+i));
+      if(!s.opt)points.push([p.lat,p.lon]);
+      const row=el("button",{type:"button",class:"map-row",title:p.what||s.text,onclick:()=>openPlace(s.p,day.id+":"+i)},
+        el("span",{class:"badge",style:"background:"+color},number),el("span",{},s.t+" | "+p.name,el("small",{},(s.opt?"Optional | ":"")+(p.what||s.text))));
+      legend.append(row);entries.push({marker,row,text:(p.name+" "+p.what+" "+s.text).toLowerCase()});
+    });
+    if(points.length>1)L.polyline(points,{color:day.color,weight:2,dashArray:"5 9",interactive:false}).addTo(liveMap);
+    legend.append(el("div",{class:"acts"},routeLinks(day)));
+  });
+  if(group.getLayers().length)liveMap.fitBounds(group.getBounds(),{padding:[35,35],maxZoom:15});
+  search.oninput=()=>{const q=search.value.toLowerCase();entries.forEach(e=>{e.row.hidden=!e.text.includes(q);e.marker.setOpacity(e.text.includes(q)?1:0.15);});};
+}

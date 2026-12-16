@@ -47,3 +47,13 @@ stop details, start-time shift and reset, bookings, ticks, navigation preference
 
 Open question for Yaron. `data/trip.json` is the only source of the plan; the wiki page
 `wiki/resources/portugal-trip-december-2026.md` holds the same plan in text form.
+
+## Web and interactive maps (Codex review, 16.12.2026)
+
+The same site runs in a desktop browser or as an installed phone app. Map has all five days or a day selector, searchable numbered markers and a matching place list. Hover previews a place; click opens its full page, including address, calls, website, story and navigation. Browser Back returns to the previous view. Google Maps routes are split at the mobile waypoint limit rather than silently dropping places. Connecting lines show visit order only.
+
+Street tiles are provided by OpenStreetMap and require internet. Place data, stories, navigation links and Leaflet are saved offline. External audio needs internet. Google My Maps import is not required for this app. A hosted Google My Maps copy was not created: no authenticated browser control is available in this session.
+
+Comparable products reviewed: https://wanderlog.com/ (map and itinerary, reservations and offline access); https://www.tripit.com/web (itinerary organization). Existing itinerary and optional choices are preserved.
+
+Backup decision was requested on 16.12.2026 and is pending. No new database was created. Browser ticks and start-time changes are device-local. Google Sheet sync remains unimplemented; agents update data/trip.json and build the encrypted publication.
