@@ -84,3 +84,5 @@ The encrypted download includes the whole collection. Existing single-trip brows
 | Remove saved plans from this device | All cached trips, passphrase and device preferences | All canonical wiki sources and the encrypted online download |
 
 Additional validation: `py -3 tools/test_trips.py` uses invented trips to check old-storage migration, archive/reopen/restore, per-trip isolation and source management.
+
+Address navigation: the address text opens Google Maps, with a Waze icon alongside it on phone and desktop, including Bookings. Repeated bottom navigation buttons are omitted when an address is shown. Places without an address retain coordinate-based navigation. Navigation-order settings are no longer shown.

@@ -75,7 +75,12 @@ function fmtPhone(n) { const d = n.replace(/[^+\d]/g, ""); const m = d.match(/^\
 function navButtons(p) {
   const g = iact("a", {href: gmapsUrl(p), target: "_blank", rel: "noopener"}, "gmaps", "Open in Google Maps");
   const w = iact("a", {href: wazeUrl(p), target: "_blank", rel: "noopener"}, "waze", "Open in Waze");
-  return navPref() === "waze" ? [w, g] : [g, w];
+  return [g, w];
+}
+function addressLinks(p) {
+  return el("span", {class:"place-address"},
+    el("a", {class:"address-text",href:gmapsUrl(p),target:"_blank",rel:"noopener",title:"Open in Google Maps","aria-label":"Open in Google Maps: " + p.address},p.address),
+    iact("a", {href:wazeUrl(p),target:"_blank",rel:"noopener"},"waze","Open in Waze"));
 }
 function dayRoute(day) {
   const pts = [];
@@ -322,7 +327,7 @@ function detail(p, s) {
   const add = (k, v) => { if (v) facts.append(el("dt", {}, k), el("dd", {}, v)); };
   add("Hours", p.hours);
   add("Price", p.price);
-  if(p.address) add("Address", el("a", {href:gmapsUrl(p),target:"_blank",rel:"noopener"},p.address));
+  if(p.address) add("Address", addressLinks(p));
   if (p.phone) add("Phone", el("a", {href: telUrl(p.phone)}, fmtPhone(p.phone)));
   if (p.web) add("Web", el("a", {href: p.web, target: "_blank", rel: "noopener"}, p.web.replace(/^https?:\/\//, "").replace(/\/$/, "")));
   if (facts.childNodes.length) d.append(facts);
@@ -339,7 +344,7 @@ function detail(p, s) {
       el("figcaption", {}, el("a", {href: g.source, target: "_blank", rel: "noopener"}, g.credit))))));
   if (p.links && p.links.length) d.append(el("div", {class: "acts more"}, p.links.map(l =>
     iact("a", {href: l.url, target: "_blank", rel: "noopener"}, LINK_ICON[l.site] || "read", l.site === "Photos" ? "See photos of " + p.name : "Read on " + l.site, l.site))));
-  d.append(el("div", {class: "acts"}, navButtons(p)));
+  if (!p.address) d.append(el("div", {class: "acts"}, navButtons(p)));
   return d;
 }
 
@@ -350,10 +355,10 @@ function renderBookings(v) {
       el("h2", {}, b.title),
       el("div", {class: "muted"}, b.when),
       el("ul", {class: "lines"}, b.lines.map(l => el("li", {}, l))),
-      p && p.address ? el("p", {}, p.address) : null,
+      p && p.address ? el("p", {}, addressLinks(p)) : null,
       el("div", {class: "acts"},
         b.phone ? iact("a", {href: telUrl(b.phone)}, "call", "Call " + fmtPhone(b.phone), fmtPhone(b.phone)) : null,
-        p ? navButtons(p) : null)));
+        p && !p.address ? navButtons(p) : null)));
   }
 }
 
@@ -375,10 +380,6 @@ function renderTodo(v) {
 }
 
 function renderSettings(v) {
-  const seg = el("div", {class: "seg"});
-  for (const [k, label] of [["google", "Google Maps"], ["waze", "Waze"]])
-    seg.append(el("button", {type: "button", class: navPref() === k ? "active" : "", onclick: () => { localStorage.setItem(LS.nav, k); render(); }}, label));
-  v.append(el("div", {class: "card"}, el("h2", {}, "Navigation app first"), seg));
   v.append(el("div", {class: "card"}, el("h2", {}, "Plan"),
     el("p", {}, "Plan version " + (trip.trip.updated || "")),
     el("p", {class: "muted"}, "Last downloaded " + (localStorage.getItem(LS.synced) || "never"))));

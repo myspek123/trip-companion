@@ -33,3 +33,7 @@ Anything not in Yaron's original plan is optional and grey. Times shift with the
 ## Trip library, 16.12.2026
 
 App name: Trips; suitcase icon, no destination initials. Trips is the first navigation entry, with Active and Archived filters and compact rows. Click a trip name to open its existing Days screen; archive and restore are icon actions with accessible names. Archived trips remain fully readable. Keep Portugal selected after migration and preserve its previous device preferences. Future trip sources use stable IDs inside the approved wiki backup; creation is agent-managed for now. Never invent itinerary items, delete a trip on archive, or archive by date automatically.
+
+## Address navigation, 16.12.2026
+
+On phone and desktop, the address text links to Google Maps and a Waze brand icon sits beside it. Do not repeat navigation below the place details or booking address. Coordinate-only places retain their navigation controls. The obsolete navigation-order setting is removed.

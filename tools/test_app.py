@@ -72,8 +72,8 @@ def run():
         # open a stop
         page.locator("button.map-row").nth(2).click()
         check(page.is_visible(".detail"), "tapping a stop opens its details")
-        check(page.locator(".detail a[title^='Open in']").count() == 2, "details show Google Maps and Waze")
-        check("google.com/maps" in page.locator(".detail a[title^='Open in']").first.get_attribute("href"), "Google Maps first by default")
+        check(page.locator(".detail .place-address a").count() == 2, "address row contains Google Maps link and Waze icon")
+        check("google.com/maps" in page.locator(".detail a[title^='Open in']").first.get_attribute("href"), "address opens Google Maps, with Waze beside it")
         check(page.locator(".detail .photo img").count() == 1, "place page shows a photo")
         check(page.evaluate("document.querySelector('.detail .photo img').naturalWidth > 0") if page.locator(".detail .photo img").count() else False, "photo loads")
         check("CC" in page.inner_text(".detail .photo figcaption") or "Public domain" in page.inner_text(".detail .photo figcaption"), "photo credit and licence shown")
@@ -174,15 +174,16 @@ def run():
         check(page.locator(".todo input[type=checkbox]").first.is_checked(), "tick is kept after a refresh")
         page.locator(".todo input[type=checkbox]").first.uncheck()
         page.screenshot(path=os.path.join(SHOTS, "phone-todo.png"), full_page=True)
-        # settings: navigation preference
+        # Settings no longer needs a navigation-order selector: address order is explicit.
         nav(page, "settings")
-        page.click(".seg button:has-text('Waze')")
+        check(page.locator(".seg").count() == 0, "obsolete navigation-order setting is removed")
         nav(page, "days")
         page.locator(".daychips button").first.click()
         page.locator("button.map-row").nth(2).click()
-        check("waze.com" in page.locator(".detail a[title^='Open in']").first.get_attribute("href"), "Waze first after choosing it")
+        check("waze.com" in page.locator(".detail .place-address a[title='Open in Waze']").get_attribute("href"), "Waze icon navigates from the address row")
+        check(page.locator(".detail > .acts a[title^='Open in']").count() == 0, "no repeated navigation buttons below the address")
+        page.locator(".detail .facts").screenshot(path=os.path.join(SHOTS, "inline-address-phone.png"))
         nav(page, "settings")
-        page.click(".seg button:has-text('Google Maps')")
         # sync
         page.click("#btn-sync")
         page.wait_for_selector("#banner.ok", timeout=15000)

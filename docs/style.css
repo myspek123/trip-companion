@@ -208,3 +208,8 @@ a{color:var(--blue);font-weight:500}
 .trip-open:hover .trip-name{text-decoration:underline}
 .trip-notes{white-space:pre-wrap;max-width:70ch}
 button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+
+/* Address opens Google Maps; Waze sits beside it, with no repeated buttons. */
+.place-address{display:flex;align-items:center;gap:12px;width:100%;min-width:0}
+.place-address .address-text{flex:1;min-width:0;overflow-wrap:anywhere}
+.place-address .act{flex:0 0 44px}
