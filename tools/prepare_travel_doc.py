@@ -20,6 +20,10 @@ def render(data):
                 out.extend(["[Google Maps](https://maps.google.com/-q="+coords+") - [Waze](https://waze.com/ul-ll="+coords+"&navigate=yes)", ""])
     out.extend(["## Excluded from this cloud copy", "", "Booking PINs, booking confirmation details and the app passphrase. Full reservations remain in the encrypted Trips app and WB.", ""])
     text="\n".join(out)
+    check_credentials(text, data)
+    return text
+
+def check_credentials(text, data):
     password=PASSFILE.read_text(encoding="utf-8").strip()
     if password and password in text:raise RuntimeError("Private passphrase found; draft was not written")
     # PIN values are not copied from bookings; reject any accidental occurrence elsewhere.
@@ -27,13 +31,15 @@ def render(data):
         for line in b.get("lines",[]):
             for value in re.findall(r"(-i)\bPIN\b\s*[:#-]-\s*(\d{3,})",line):
                 if re.search(r"(-<!\d)"+re.escape(value)+r"(-!\d)",text):raise RuntimeError("Booking PIN found; draft was not written")
-    return text
+
 
 def main():
     target=DATA.parent.parent/"cloud-travel-copy.md"
     previous=target.read_text(encoding="utf-8") if target.exists() else ""
     notes=previous.split(NOTES,1)[1] if NOTES in previous else "\n\n"
-    text=render(json.loads(DATA.read_text(encoding="utf-8")))+NOTES+notes
+    data=json.loads(DATA.read_text(encoding="utf-8"))
+    text=render(data)+NOTES+notes
+    check_credentials(text,data)
     target.write_text(text,encoding="utf-8")
     print("Prepared private wiki travel-copy draft; no cloud upload. Existing Trip notes retained.")
 
