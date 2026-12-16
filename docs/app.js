@@ -58,6 +58,7 @@ const toTime = m => { m = ((m % 1440) + 1440) % 1440; return pad(Math.floor(m / 
 function nowStamp() { const d = new Date(); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 function navPref() { return localStorage.getItem(LS.nav) || "google"; }
 /* Search ignores accents and case: "belem" finds Belém, "padrao" finds Padrão. */
+function isPhone() { return /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent); }
 function fold(t) { return String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(); }
 function place(id) { return id ? trip.places[id] : null; }
 function gmapsUrl(p) {
@@ -112,6 +113,9 @@ const SVG = {
 };
 const LINK_ICON = {"Wikipedia": "wiki", "Tripadvisor": "reviews", "Photos": "photos", "Official site": "globe"};
 Object.assign(SVG, {
+  read: '<svg viewBox="0 0 24 24" class="ln"><path d="M3 5.5c2.8-1 5.8-.9 9 .8 3.2-1.7 6.2-1.8 9-.8v13c-2.8-1-5.8-.9-9 .8-3.2-1.7-6.2-1.8-9-.8z"/><path d="M12 6.3v13"/></svg>',
+  copy: '<svg viewBox="0 0 24 24" class="ln"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg>',
+  menu: '<svg viewBox="0 0 24 24" class="ln"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
   cloud: '<svg viewBox="0 0 24 24" class="ln"><path d="M7 18.5h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.2A3.5 3.5 0 0 0 7 18.5z"/></svg>',
   wiki: '<svg viewBox="0 0 24 24" class="ln"><path d="M5 5h4M15 5h4M7 5l4 14 3-9 3 9 3-14" /></svg>',
   reviews: '<svg viewBox="0 0 24 24" class="ln"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/></svg>',
@@ -229,8 +233,8 @@ function renderDays(v) {
           shift ? iact("button", {type: "button", onclick: () => { localStorage.removeItem(LS.shift(day.id)); render(); }}, "reset", "Back to the planned times") : null),
         el("div", {class: "acts"},
           day.audio ? iact("a", {href: day.audio, target: "_blank", rel: "noopener"}, "listen", "Listen to the stories of the day") : null,
-          iact("button", {type: "button", onclick: () => shareDay(day)}, "share", "Send this day to another phone"),
-          iact("a", {href: "https://wa.me/?text=" + encodeURIComponent(dayShareText(day)), target: "_blank", rel: "noopener"}, "whatsapp", "Send this day on WhatsApp"),
+          iact("button", {type: "button", onclick: () => shareDay(day)}, "copy", "Copy this day to paste anywhere"),
+          iact("a", {href: (isPhone() ? "https://wa.me/?text=" : "https://web.whatsapp.com/send?text=") + encodeURIComponent(dayShareText(day)), target: "_blank", rel: "noopener"}, "whatsapp", "Send this day on WhatsApp"),
           routeLinks(day)))));
     const wp = weatherPanel(day); if (wp) v.append(wp);
     const wc = wxCache(day);
@@ -316,14 +320,14 @@ function detail(p, s) {
     if (p.audio) st.append(el("p", {}, iact("a", {href: p.audio, target: "_blank", rel: "noopener"}, "listen", "Listen to this story")));
     d.append(st);
   } else if (p.audio) d.append(el("p", {}, iact("a", {href: p.audio, target: "_blank", rel: "noopener"}, "listen", "Listen to this story")));
-  if (p.wikiText && p.wikiText.length) d.append(el("details", {class: "story", open: true}, el("summary", {}, "About"),
+  if (p.wikiText && p.wikiText.length) d.append(el("details", {class: "story"}, el("summary", {}, "About"),
     ...p.wikiText.map(t => el("p", {}, t)),
     el("p", {class: "muted"}, "From ", el("a", {href: p.wikiUrl, target: "_blank", rel: "noopener"}, "Wikipedia"), ", CC BY-SA.")));
   if (p.gallery && p.gallery.length) d.append(el("div", {class: "gallery"}, p.gallery.map(g =>
     el("figure", {}, el("a", {href: g.src, target: "_blank", title: "Open the photo"}, el("img", {src: g.src, alt: p.name, loading: "lazy"})),
       el("figcaption", {}, el("a", {href: g.source, target: "_blank", rel: "noopener"}, g.credit))))));
   if (p.links && p.links.length) d.append(el("div", {class: "acts more"}, p.links.map(l =>
-    iact("a", {href: l.url, target: "_blank", rel: "noopener"}, LINK_ICON[l.site] || "book", "Read more on " + l.site, l.site))));
+    iact("a", {href: l.url, target: "_blank", rel: "noopener"}, LINK_ICON[l.site] || "read", l.site === "Photos" ? "See photos of " + p.name : "Read on " + l.site, l.site))));
   d.append(el("div", {class: "acts"}, navButtons(p)));
   return d;
 }
@@ -421,6 +425,8 @@ function start(data) {
 
 document.addEventListener("DOMContentLoaded", () => {
   $("unlock-form").addEventListener("submit", unlock);
+  $("btn-menu").replaceChildren(icon("menu"));
+  $("btn-menu").addEventListener("click", () => { const open = document.body.classList.toggle("menu-open"); $("btn-menu").setAttribute("aria-expanded", String(open)); });
   $("btn-sync").addEventListener("click", () => localStorage.getItem(LS.pass) ? sync(true) : banner("warn", "Unlock the trip first."));
   document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => {
     switchTab(b.dataset.tab);
@@ -432,6 +438,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 function switchTab(tab) {
+  document.body.classList.remove("menu-open");
   state.tab=tab; state.open=null; localStorage.setItem(LS.tab,tab);
   history.pushState(null,"","#"+tab); banner(null); render(); window.scrollTo(0,0);
 }
@@ -488,11 +495,13 @@ function dayShareText(day) {
   return lines.join(String.fromCharCode(10));
 }
 async function shareDay(day) {
-  const text=dayShareText(day);
-  if(navigator.share){
-    try{await navigator.share({title:day.label+" "+day.title,text});return;}
-    catch(e){if(e.name==="AbortError")return;}
+  const text = dayShareText(day);
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    // Older browsers: copy through a hidden text box.
+    const t = el("textarea", {style: "position:fixed;top:-1000px"}); t.value = text; document.body.append(t); t.select();
+    const ok = document.execCommand("copy"); t.remove();
+    if (!ok) { banner("warn", "This browser did not allow copying. Use the WhatsApp button."); return; }
   }
-  try{await navigator.clipboard.writeText(text);banner("ok","The day summary was copied. Paste it in any message.");}
-  catch{banner("warn","Sharing is not available in this browser. Use the WhatsApp button.");}
+  banner("ok", "Day " + (trip.days.indexOf(day) + 1) + " copied. Paste it in any message, email or chat.");
 }

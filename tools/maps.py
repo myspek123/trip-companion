@@ -1,4 +1,4 @@
-"""Draw one map image per day from data/trip.json into docs/maps/day-N.png.
+"""Draw one map image per day from data/trip.json into exports/maps/day-N.png (private; not published).
 
 Numbers on the map, numbered list with type icons on the right. Tiles from OpenStreetMap,
 cached in %TEMP%/pt_tiles.
@@ -13,7 +13,7 @@ from matplotlib.font_manager import FontProperties
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from trip_source import DATA
-OUT = os.path.join(ROOT, "docs", "maps")
+OUT = os.path.join(ROOT, "exports", "maps")  # printable maps stay private, never in docs/
 CACHE = os.path.join(os.environ.get("TEMP", "."), "pt_tiles")
 UA = {"User-Agent": "trip-companion-maps/1.0"}
 TS = 256

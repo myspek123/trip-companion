@@ -182,3 +182,16 @@ a{color:var(--blue);font-weight:500}
 .wx-h.wet{background:#E8F0FE}
 .wx-h small{color:var(--blue)}
 @media(max-width:560px){.wx-hours{grid-template-columns:repeat(4,minmax(0,1fr))}.dayhead-top{flex-wrap:wrap}}
+
+/* Phone: a menu button replaces the tab row (Yaron, 16.12.2026: save space). */
+#btn-menu{display:none}
+#btn-menu svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+@media(max-width:999px){
+  .top{justify-content:flex-start;gap:6px}
+  #btn-menu{display:inline-flex;color:var(--text)}
+  #btn-sync{margin-left:auto}
+  .tabs{display:none}
+  body.menu-open .tabs:not([hidden]){display:flex;flex-direction:column;position:fixed;top:60px;left:8px;width:230px;z-index:1000;padding:8px;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.14);background:#fff}
+  body.menu-open .tabs button{flex:0 0 48px;flex-direction:row;justify-content:flex-start;gap:14px;font-size:16px;padding:0 14px}
+  body.menu-open .tabs button .count{position:static;margin:0 0 0 auto}
+}

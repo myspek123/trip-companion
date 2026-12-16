@@ -26,6 +26,13 @@ def serve():
     return srv
 
 
+def nav(page, tab):
+    """Phone: open the menu first; computer: the left rail is always there."""
+    if page.locator("#btn-menu").is_visible():
+        page.click("#btn-menu")
+    page.click(f"#tabs button[data-tab={tab}]")
+
+
 def no_hscroll(page):
     return page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
 
@@ -52,6 +59,11 @@ def run():
         page.wait_for_selector(".daychips")
         check(page.locator(".daychips button").count() == 6, "day tabs: five days and All")
         check(page.locator("#tabs button[data-tab=map]").count() == 0, "no separate Map tab")
+        check(page.locator("#btn-menu").is_visible() and not page.locator("#tabs").is_visible(), "phone: menu button instead of the tab row")
+        page.click("#btn-menu")
+        check(page.locator("#tabs button[data-tab=bookings]").is_visible(), "menu opens with the sections")
+        page.click("#btn-menu")
+        check(page.evaluate("getComputedStyle(document.querySelector('.map-row .badge')).backgroundColor") == "rgb(63, 101, 135)", "day 1 numbers use the calm blue")
         page.wait_for_selector(".number-marker")
         check(page.locator(".number-marker").count() >= 5, "Days shows the map of the day")
         check(page.locator(".map-row .ic").count() >= 10, "list rows carry type icons")
@@ -67,7 +79,8 @@ def run():
         check("CC" in page.inner_text(".detail .photo figcaption") or "Public domain" in page.inner_text(".detail .photo figcaption"), "photo credit and licence shown")
         check(page.locator(".detail .gallery img").count() >= 2, "place page shows more photos")
         check(page.locator(".story summary:has-text('About') ~ p").count() >= 2, "place page has the Wikipedia introduction")
-        check(page.locator(".acts.more a[title^='Read more on']").count() >= 3, "links to read and see more")
+        more = page.locator(".acts.more a").all_inner_texts()
+        check(len(more) >= 3 and not any(x in " ".join(more) for x in ("Wikipedia", "Tripadvisor")), f"reading links from writers, no Wikipedia or Tripadvisor buttons: {more}")
         page.click(".story summary")
         page.click(".story summary")
         check(page.is_visible(".story p"), "story opens")
@@ -99,13 +112,13 @@ def run():
         wa = page.locator("a[title='Send this day on WhatsApp']").get_attribute("href")
         from urllib.parse import unquote
         wa_text = unquote(wa.split("text=", 1)[1])
-        check(wa.startswith("https://wa.me/?text="), "WhatsApp button opens WhatsApp with a message")
+        check(wa.startswith("https://web.whatsapp.com/send?text="), "WhatsApp on the computer opens WhatsApp Web with the message")
         check("day 1" in wa_text and "13:15" in wa_text and "maps.google.com" in wa_text, "day summary has the shifted times and map links")
         check("\n" in wa_text and "PIN" not in wa_text and "HMTTHPRHP2" not in wa_text, "summary has line breaks and no booking codes")
-        page.evaluate("navigator.share = undefined; window.__copied = null; navigator.clipboard.writeText = t => { window.__copied = t; return Promise.resolve(); }")
-        page.click("button[title='Send this day to another phone']")
+        page.evaluate("window.__copied = null; navigator.clipboard.writeText = t => { window.__copied = t; return Promise.resolve(); }")
+        page.click("button[title='Copy this day to paste anywhere']")
         page.wait_for_selector("#banner.ok")
-        check((page.evaluate("window.__copied") or "").startswith("Portugal trip, day 1"), "Share copies the summary when the share menu is missing")
+        check((page.evaluate("window.__copied") or "").startswith("Portugal trip, day 1"), "Copy puts the day summary on the clipboard")
         page.click("button[title='Back to the planned times']")
         check(page.locator(".map-row .time").first.inner_text() == "12:15", "reset brings back the planned times")
         # Interactive maps replace image links.
@@ -133,42 +146,42 @@ def run():
         page.evaluate("window.scrollTo(0,0)")
         page.wait_for_timeout(2500)
         page.screenshot(path=os.path.join(SHOTS,"interactive-map-phone.png"),full_page=True)
-        page.click("#tabs button[data-tab=days]")
+        nav(page, "days")
         for i in range(5):
             page.locator(".daychips button").nth(i).click()
             check(page.locator(".map-row").count() > 5, f"day {i + 1} shows its stops")
         # bookings
-        page.click("#tabs button[data-tab=bookings]")
+        nav(page, "bookings")
         check(page.locator(".bk").count() == 6, "six bookings")
         check("TELSWZ" in page.inner_text("#view"), "flight booking number shown")
         page.screenshot(path=os.path.join(SHOTS, "phone-bookings.png"), full_page=True)
         check(no_hscroll(page), "no horizontal scroll, Bookings")
         # to book
-        page.click("#tabs button[data-tab=todo]")
+        nav(page, "todo")
         n0 = int(page.inner_text("#todo-count"))
         page.locator(".todo input[type=checkbox]").first.check()
         n1 = int(page.inner_text("#todo-count"))
         check(n1 == n0 - 1, "ticking an item lowers the count")
         page.reload()
-        page.wait_for_selector("#tabs")
+        page.wait_for_selector(".todo input[type=checkbox]")
         check(page.locator(".todo input[type=checkbox]").first.is_checked(), "tick is kept after a refresh")
         page.locator(".todo input[type=checkbox]").first.uncheck()
         page.screenshot(path=os.path.join(SHOTS, "phone-todo.png"), full_page=True)
         # settings: navigation preference
-        page.click("#tabs button[data-tab=settings]")
+        nav(page, "settings")
         page.click(".seg button:has-text('Waze')")
-        page.click("#tabs button[data-tab=days]")
+        nav(page, "days")
         page.locator(".daychips button").first.click()
         page.locator("button.map-row").nth(2).click()
         check("waze.com" in page.locator(".detail a[title^='Open in']").first.get_attribute("href"), "Waze first after choosing it")
-        page.click("#tabs button[data-tab=settings]")
+        nav(page, "settings")
         page.click(".seg button:has-text('Google Maps')")
         # sync
         page.click("#btn-sync")
         page.wait_for_selector("#banner.ok", timeout=15000)
         check("latest plan" in page.inner_text("#banner") or "updated" in page.inner_text("#banner"), "sync button reports the result")
         # offline
-        page.click("#tabs button[data-tab=days]")
+        nav(page, "days")
         page.wait_for_timeout(1500)
         check(page.evaluate("!!navigator.serviceWorker.controller"), "offline worker is active")
         ctx.set_offline(True)
@@ -184,7 +197,7 @@ def run():
         # desktop widths
         for w in (1280, 1366, 1536):
             page.set_viewport_size({"width": w, "height": 900})
-            page.click("#tabs button[data-tab=days]")
+            nav(page, "days")
             check(no_hscroll(page), f"no horizontal scroll at {w}")
         page.screenshot(path=os.path.join(SHOTS, "desktop-1280.png"), full_page=True)
         # computed font size of a stop row
