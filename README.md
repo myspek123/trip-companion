@@ -99,3 +99,5 @@ The GitHub workflow checks pull requests and main, and its deployment job depend
 The prepared phone release uses versioned suitcase icons (`trips-icon-v1-192.png` and `trips-icon-v1-512.png`) and a stable manifest identity. The actual S20 launcher still needs its update checked on the connected phone; no manifest change alone proves that it changed. Arrival/departure flights and airport commitments now stay fixed when the first suggested start time changes.
 
 `tools/prepare_travel_doc.py` prepares a private itinerary draft in WB for the approved temporary Google Doc, preserves an existing Trip notes section and excludes booking credentials. It does not create, share or synchronize a Google Doc. That cloud connection and automatic note reconciliation remain to be implemented and verified.
+
+Cloud write access check (16 December 2026): Claude Code on the web has a write-enabled GitHub connection to this repository. A documentation-only commit pushed from it ran the Trips checks and deployment workflow.
