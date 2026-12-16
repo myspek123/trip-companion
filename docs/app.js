@@ -205,6 +205,8 @@ function render() {
   const c = $("todo-count"); c.textContent = open; c.hidden = !open;
   if (liveMap) { liveMap.remove(); liveMap = null; }
   const v = $("view"); v.replaceChildren();
+  TripsRemote.showConflict(v);
+  if(TripsRemote.form){TripsRemote.renderForm(v);return;}
   const route = location.hash.match(/^#place\/([^/]+)(?:\/(.*))?$/);
   if (route && place(decodeURIComponent(route[1]))) { renderPlace(v, decodeURIComponent(route[1]), decodeURIComponent(route[2] || "")); return; }
   ({trips: renderTrips, days: renderDays, bookings: renderBookings, todo: renderTodo, settings: renderSettings})[state.tab](v);
@@ -233,6 +235,7 @@ function renderDays(v) {
   v.append(chips);
 
   const day = state.day === "all" ? null : trip.days.find(d => d.id === state.day);
+  if(TripsRemote.editable)v.append(iact("button",{type:"button",onclick:()=>{TripsRemote.editing=!TripsRemote.editing;render();}},"edit",TripsRemote.editing?"Finish editing":"Edit the plan"));
   if (day && day.stops.length) {
     const shift = Number(localStorage.getItem(LS.shift(day.id)) || 0);
     const firstSuggested = day.stops.find(s => !stopIsFixed(s)) || day.stops[0];
@@ -241,13 +244,13 @@ function renderDays(v) {
     startInput.addEventListener("change", () => {
       if (!startInput.value) return;
       localStorage.setItem(LS.shift(day.id), String(toMin(startInput.value) - base));
-      render();
+      render();TripsRemote.queueDevice();
     });
     v.append(el("div", {class: "card dayhead-card"},
       el("div", {class: "dayhead"},
         el("div", {class: "dayhead-top"}, el("h2", {}, day.label + "  " + day.title), weatherBox(day)),
         el("div", {class: "start"}, el("span", {}, "Start"), startInput,
-          shift ? iact("button", {type: "button", onclick: () => { localStorage.removeItem(LS.shift(day.id)); render(); }}, "reset", "Back to the planned times") : null),
+          shift ? iact("button", {type: "button", onclick: () => { localStorage.removeItem(LS.shift(day.id)); render();TripsRemote.queueDevice(); }}, "reset", "Back to the planned times") : null),
         el("div", {class: "acts"},
           day.audio ? iact("a", {href: day.audio, target: "_blank", rel: "noopener"}, "listen", "Listen to the stories of the day") : null,
           iact("button", {type: "button", onclick: () => shareDay(day)}, "copy", "Copy this day to paste anywhere"),
@@ -290,7 +293,8 @@ function renderDays(v) {
         el("span", {class: "txt"}, (s.opt ? "Optional: " : "") + s.text, p && p.what ? el("small", {}, p.what) : null)];
       const row = p ? el("button", {type: "button", class: "map-row" + (s.opt ? " opt" : ""), title: p.name, onclick: () => openPlace(s.p, d.id + ":" + i)}, ...kids)
                     : el("div", {class: "map-row static" + (s.opt ? " opt" : "")}, ...kids);
-      legend.append(row);
+      if(TripsRemote.editable&&TripsRemote.editing){legend.append(el("div",{class:"editable-stop"},row,iact("button",{type:"button",onclick:()=>TripsRemote.openForm("stop",{day:d,stop:s})},"edit","Edit stop")));}
+      else legend.append(row);
       let marker = null;
       if (p && group) {
         marker = L.marker([p.lat, p.lon], {icon: L.divIcon({className: "number-marker", html: "", iconSize: [34, 34]}), title: p.name, alt: p.name, keyboard: true}).addTo(group);
@@ -369,7 +373,7 @@ function renderTodo(v) {
   const ul = el("ul");
   for (const item of trip.todo) {
     const box = el("input", {type: "checkbox", id: "tk-" + item.id, checked: !!t[item.id]});
-    box.addEventListener("change", () => { const x = ticks(); if (box.checked) x[item.id] = nowStamp(); else delete x[item.id]; localStorage.setItem(LS.ticks, JSON.stringify(x)); render(); });
+    box.addEventListener("change", () => { const x = ticks(); if (box.checked) x[item.id] = nowStamp(); else delete x[item.id]; localStorage.setItem(LS.ticks, JSON.stringify(x)); render();TripsRemote.queueDevice(); });
     ul.append(el("li", {class: t[item.id] ? "done" : ""}, box,
       el("div", {},
         el("label", {for: "tk-" + item.id, class: "ttext", style: "text-transform:none;font-size:16px;font-weight:normal;color:inherit"}, item.text),
@@ -381,6 +385,7 @@ function renderTodo(v) {
 }
 
 function renderSettings(v) {
+  if(TripsRemote.editable){const links=TripsRemote.last.links;v.append(el("section",{class:"card"},el("h2",{},"Trip data"),el("div",{class:"acts"},iact("button",{type:"button",onclick:()=>TripsRemote.openForm("notes")},"edit","Edit trip notes"),iact("a",{href:links.sheet,target:"_blank",rel:"noopener"},"bookings","Open private trip Sheet"),iact("a",{href:links.doc,target:"_blank",rel:"noopener"},"read","Open private travel document"))));}
   v.append(el("div", {class: "card"}, el("h2", {}, "Plan"),
     el("p", {}, "Plan version " + (trip.trip.updated || "")),
     el("p", {class: "muted"}, "Last downloaded " + (localStorage.getItem(LS.synced) || "never"))));
@@ -396,10 +401,12 @@ function renderSettings(v) {
 async function sync(manual) {
   const pass = localStorage.getItem(LS.pass);
   if (!pass) return;
+  await TripsRemote.ready;
   if (!navigator.onLine) { if (manual) banner("warn", "No internet. Showing the plan saved on this phone."); return; }
   const btn = $("btn-sync"); btn.classList.add("busy"); btn.disabled = true;
   if (manual) banner("info", "Getting the latest plan...");
   try {
+    if(TripsRemote.enabled){await TripsRemote.sync(pass);if(manual)banner("ok","Trip synchronized.");return;}
     const data = await decrypt(await fetchBlob(), pass);
     const changed = JSON.stringify(data) !== localStorage.getItem(LS.data);
     localStorage.setItem(LS.data, JSON.stringify(data));
@@ -417,12 +424,15 @@ async function unlock(ev) {
   if (!pass) { banner("warn", "Type the passphrase."); return; }
   banner("info", "Unlocking...");
   try {
-    const data = await decrypt(await fetchBlob(), pass);
+    await TripsRemote.ready;
+    const remote=TripsRemote.enabled?await TripsRemote.read(pass):null;
+    const data=remote?remote.bundle:await decrypt(await fetchBlob(),pass);
     localStorage.setItem(LS.pass, pass);
     localStorage.setItem(LS.data, JSON.stringify(data));
     localStorage.setItem(LS.synced, nowStamp());
     banner(null);
     start(data);
+    if(remote){TripsRemote.apply(remote);TripsRemote.sync(pass).catch(e=>banner("warn",e.message));}
   } catch (e) {
     banner("err", e.name === "OperationError" ? "Wrong passphrase." : e.message === "offline" ? "No internet. Connect once to open the plan." : "Could not open the plan: " + e.message);
   }
@@ -445,7 +455,7 @@ document.addEventListener("DOMContentLoaded", () => {
     switchTab(b.dataset.tab);
   }));
   const saved = localStorage.getItem(LS.data);
-  if (saved) { try { start(JSON.parse(saved)); if (navigator.onLine) sync(false); } catch { banner("err","The saved plan could not be opened. Unlock again to download a fresh copy."); $("unlock").hidden=false; } }
+  if (saved) { try { start(JSON.parse(saved)); if (navigator.onLine) TripsRemote.ready.then(()=>sync(false)); } catch { banner("err","The saved plan could not be opened. Unlock again to download a fresh copy."); $("unlock").hidden=false; } }
   else $("unlock").hidden = false;
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => banner("warn", "Offline mode could not be switched on in this browser."));
 });
@@ -551,6 +561,7 @@ function selectTrip(id) {
 let libraryView = localStorage.getItem("tc.libraryView") || "active";
 function renderTrips(v) {
   const toolbar = el("div",{class:"trip-library-head"},el("h2",{},"Trips"));
+  if(TripsRemote.editable)toolbar.append(iact("button",{type:"button",onclick:()=>TripsRemote.openForm("trip")},"plus","Add trip"));
   const modes = el("div",{class:"seg",role:"group","aria-label":"Trips to show"});
   for (const [mode, label] of [["active","Active"],["archived","Archived"]]) {
     modes.append(el("button",{type:"button",class:libraryView===mode?"active":"","aria-pressed":String(libraryView===mode),onclick:()=>{libraryView=mode;localStorage.setItem("tc.libraryView",mode);render();}},label));
@@ -566,10 +577,14 @@ function renderTrips(v) {
     list.append(el("div",{class:"trip-library-row"},open,
       iact("button",{type:"button",onclick:()=>{
         const flags=archivedTrips();flags[entry.id]=!archived;
-        localStorage.setItem("tc.archivedTrips",JSON.stringify(flags));render();
+        localStorage.setItem("tc.archivedTrips",JSON.stringify(flags));render();TripsRemote.queueDevice();
         banner("ok",entry.data.trip.title+(archived?" restored to Active.":" archived. You can open it in Archived."));
       }},archived?"reset":"archive",(archived?"Restore ":"Archive ")+entry.data.trip.title)));
   }
   v.append(list);
 }
 SVG.archive = '<svg viewBox="0 0 24 24" class="ln"><path d="M4 8v12h16V8M3 4h18v4H3zM9 12h6"/></svg>';
+
+SVG.edit='<svg viewBox="0 0 24 24" class="ln"><path d="M4 16l12-12 4 4L8 20H4zM14 6l4 4"/></svg>';
+SVG.save='<svg viewBox="0 0 24 24" class="ln"><path d="M5 12l4 4L19 6"/></svg>';
+SVG.plus='<svg viewBox="0 0 24 24" class="ln"><path d="M12 4v16M4 12h16"/></svg>';

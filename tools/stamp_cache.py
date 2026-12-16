@@ -2,7 +2,7 @@
 import argparse, hashlib, re
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
-SHELL = ("app.js", "style.css", "index.html", "manifest.webmanifest", "data.enc.json", "leaflet.js", "leaflet.css", "icon-192.png", "icon-512.png", "trips-icon-v1-192.png", "trips-icon-v1-512.png")
+SHELL = ("remote.js", "remote-config.json", "trip-model.js", "app.js", "style.css", "index.html", "manifest.webmanifest", "data.enc.json", "leaflet.js", "leaflet.css", "icon-192.png", "icon-512.png", "trips-icon-v1-192.png", "trips-icon-v1-512.png")
 PATTERN = r'const VERSION = "[^\"]*";'
 
 def version(docs):

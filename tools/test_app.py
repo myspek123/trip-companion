@@ -44,6 +44,7 @@ def run():
     with sync_playwright() as p:
         b = p.chromium.launch(channel="chrome")
         ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, permissions=["clipboard-read", "clipboard-write"])
+        ctx.route("**/remote-config.json*",lambda route:route.fulfill(content_type="application/json",body='{"enabled":false}'))
         page = ctx.new_page()
         errors = []
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)

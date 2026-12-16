@@ -213,3 +213,10 @@ button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
 .place-address{display:flex;align-items:center;gap:12px;width:100%;min-width:0}
 .place-address .address-text{flex:1;min-width:0;overflow-wrap:anywhere}
 .place-address .act{flex:0 0 44px}
+
+.editable-stop{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:8px}
+.remote-form{max-width:760px}
+.remote-form label{font-size:14px;text-transform:none;font-weight:400;margin-top:16px}
+.remote-form input,.remote-form textarea{display:block;width:100%;font:inherit;min-height:44px;padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:12px}
+.remote-form textarea{min-height:120px;resize:vertical}
+.remote-conflict p{overflow-wrap:anywhere;white-space:pre-wrap}

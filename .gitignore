@@ -2,3 +2,6 @@ data/
 exports/
 __pycache__/
 test-shots/
+
+.clasp.json
+server/*private*

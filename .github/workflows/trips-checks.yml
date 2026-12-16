@@ -26,11 +26,14 @@ jobs:
         run: |
           node --check docs/app.js
           node --check docs/sw.js
+          node --check docs/remote.js
+          node tools/test_remote_server.cjs
           python tools/stamp_cache.py --check
       - name: Test without wiki access or credentials
         run: |
           python tools/test_trips.py
           python tools/test_travel_doc.py
+          python tools/test_remote_app.py
 
   deploy:
     name: Publish verified app

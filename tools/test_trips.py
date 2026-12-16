@@ -26,6 +26,7 @@ def run():
         browser=p.chromium.launch(channel="chrome")
         ctx=browser.new_context(viewport={"width":390,"height":844})
         ctx.route("**/data.enc.json*",lambda r:r.fulfill(content_type="application/json",body=encrypted))
+        ctx.route("**/remote-config.json*",lambda route:route.fulfill(content_type="application/json",body='{"enabled":false}'))
         page=ctx.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
         page.goto("http://127.0.0.1:"+str(server.server_address[1]))
         # Seed storage made by the previous single-trip version.
