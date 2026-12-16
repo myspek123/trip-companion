@@ -57,6 +57,8 @@ const toMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m;
 const toTime = m => { m = ((m % 1440) + 1440) % 1440; return pad(Math.floor(m / 60)) + ":" + pad(m % 60); };
 function nowStamp() { const d = new Date(); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 function navPref() { return localStorage.getItem(LS.nav) || "google"; }
+/* Search ignores accents and case: "belem" finds Belém, "padrao" finds Padrão. */
+function fold(t) { return String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(); }
 function place(id) { return id ? trip.places[id] : null; }
 function gmapsUrl(p) {
   const q = p.address ? p.name + ", " + p.address : p.lat + "," + p.lon;
@@ -382,11 +384,11 @@ function renderMap(v) {
       if(!s.opt)points.push([p.lat,p.lon]);
       const row=el("button",{type:"button",class:"map-row",title:p.what||s.text,onclick:()=>openPlace(s.p,day.id+":"+i)},
         el("span",{class:"badge",style:"background:"+color},number),el("span",{},stopTime(day,s)+" | "+p.name,el("small",{},(s.opt?"Optional | ":"")+(p.what||s.text))));
-      legend.append(row);entries.push({marker,row,text:(p.name+" "+p.what+" "+s.text).toLowerCase()});
+      legend.append(row);entries.push({marker,row,text:fold(p.name+" "+(p.what||"")+" "+s.text+" "+(p.address||""))});
     });
     if(points.length>1)L.polyline(points,{color:day.color,weight:2,dashArray:"5 9",interactive:false}).addTo(liveMap);
     legend.append(el("div",{class:"acts"},routeLinks(day)));
   });
   if(group.getLayers().length)liveMap.fitBounds(group.getBounds(),{padding:[35,35],maxZoom:15});
-  search.oninput=()=>{const q=search.value.toLowerCase();entries.forEach(e=>{e.row.hidden=!e.text.includes(q);e.marker.setOpacity(e.text.includes(q)?1:0.15);});};
+  search.oninput=()=>{const q=fold(search.value).trim();entries.forEach(e=>{e.row.hidden=!e.text.includes(q);e.marker.setOpacity(e.text.includes(q)?1:0.15);});};
 }

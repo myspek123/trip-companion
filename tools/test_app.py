@@ -102,6 +102,11 @@ def run():
         check(page.locator(".map-legend h3").count()==5, "whole trip map shows all five days")
         page.fill("#map-search", "Pena")
         check(page.locator(".map-row:visible").count()>=1, "map search locates places")
+        for typed, want in (("belem", "Belém"), ("padrao", "Padrão"), ("jeronimos", "Jerónimos"), ("SAO JORGE", "São Jorge"), ("obidos", "Óbidos")):
+            page.fill("#map-search", typed)
+            rows = page.locator(".map-row:visible")
+            check(rows.count() >= 1 and want in rows.first.inner_text(), f"search '{typed}' finds {want}")
+        page.fill("#map-search", "")
         page.fill("#map-search", "")
         page.evaluate("window.scrollTo(0,0)")
         page.wait_for_timeout(2500)
