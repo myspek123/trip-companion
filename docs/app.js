@@ -138,7 +138,9 @@ function renderDays(v) {
     el("div", {class: "acts"},
       el("button", {class:"act",type:"button",title:"Map of the day",onclick:()=>{mapScope=day.id;switchTab("map");}}, "Map"),
       el("button", {class:"act",type:"button",onclick:()=>{mapScope=day.id;switchTab("map");}}, "Routes"),
-      day.audio ? el("a", {class: "act", href: day.audio, target: "_blank", rel: "noopener", title: "Listen to the stories of the day", "aria-label": "Listen to the stories of the day"}, "🎧 Listen") : null));
+      day.audio ? el("a", {class: "act", href: day.audio, target: "_blank", rel: "noopener", title: "Listen to the stories of the day", "aria-label": "Listen to the stories of the day"}, "🎧 Listen") : null,
+      el("button", {class: "act", type: "button", title: "Send this day to another phone", "aria-label": "Send this day to another phone", onclick: () => shareDay(day)}, "📤 Share"),
+      el("a", {class: "act", href: "https://wa.me/?text=" + encodeURIComponent(dayShareText(day)), target: "_blank", rel: "noopener", title: "Send this day on WhatsApp", "aria-label": "Send this day on WhatsApp"}, "💬 WhatsApp")));
   v.append(head);
   if (shift) v.append(el("p", {class:"banner warn"}, "Suggested visit times shifted. Flights, car return, opening hours and any reserved entry times stay fixed. Check these before leaving."));
 
@@ -311,17 +313,43 @@ function renderPlace(v,id,key) {
   ));
 }
 function stopTime(day,s) { return toTime(toMin(s.t)+Number(localStorage.getItem(LS.shift(day.id))||0)); }
-function routeLinks(day) {
+function routeUrls(day) {
   const pts=day.stops.filter(s=>!s.opt && place(s.p)).map(s=>place(s.p));
   const clean=pts.filter((p,i)=>!i || p.lat!==pts[i-1].lat || p.lon!==pts[i-1].lon);
-  const links=[];
+  const urls=[];
   // Three waypoints is supported by mobile Google Maps. Every stop is retained.
   for(let i=0;i<clean.length-1;i+=4){
     const chunk=clean.slice(i,i+5); const coord=p=>p.lat+","+p.lon;
     const params=new URLSearchParams({api:"1",origin:coord(chunk[0]),destination:coord(chunk.at(-1)),travelmode:day.travel||"driving"});
     if(chunk.length>2)params.set("waypoints",chunk.slice(1,-1).map(coord).join("|"));
-    links.push(el("a",{class:"act",target:"_blank",rel:"noopener",href:"https://www.google.com/maps/dir/?"+params},"Google Maps | part "+(links.length+1)));
-  }return links;
+    urls.push("https://www.google.com/maps/dir/?"+params);
+  }return urls;
+}
+function routeLinks(day) {
+  return routeUrls(day).map((u,i)=>el("a",{class:"act",target:"_blank",rel:"noopener",href:u},"Google Maps | part "+(i+1)));
+}
+/* Plain-text day summary for WhatsApp or the phone's share menu. No booking numbers or PINs. */
+function dayShareText(day) {
+  const i=trip.days.indexOf(day)+1;
+  const lines=[`${trip.trip.title} trip, day ${i}, ${day.label}: ${day.title}`,""];
+  for(const s of day.stops){
+    const p=place(s.p);
+    lines.push(`${stopTime(day,s)}  ${s.n?s.n+". ":""}${s.opt?"(optional) ":""}${s.text}`);
+    if(p) lines.push("   https://maps.google.com/?q="+p.lat+","+p.lon);
+  }
+  const urls=routeUrls(day);
+  if(urls.length){lines.push("","Route in Google Maps:");urls.forEach((u,k)=>lines.push((urls.length>1?`Part ${k+1}: `:"")+u));}
+  lines.push("","Trip app (passphrase needed): "+location.origin+location.pathname);
+  return lines.join(String.fromCharCode(10));
+}
+async function shareDay(day) {
+  const text=dayShareText(day);
+  if(navigator.share){
+    try{await navigator.share({title:day.label+" "+day.title,text});return;}
+    catch(e){if(e.name==="AbortError")return;}
+  }
+  try{await navigator.clipboard.writeText(text);banner("ok","The day summary was copied. Paste it in any message.");}
+  catch{banner("warn","Sharing is not available in this browser. Use the WhatsApp button.");}
 }
 function renderMap(v) {
   if(!window.L){v.append(el("p",{},"The map could not load. The Days list still opens every place."));return;}

@@ -72,6 +72,17 @@ def run():
         page.reload()
         page.wait_for_selector(".daychips")
         check(page.locator(".stop .time").first.inner_text() == "13:15", "new start time is kept after a refresh")
+        # Share the day: WhatsApp link carries the summary with the shifted times, no booking secrets.
+        wa = page.locator("a[title='Send this day on WhatsApp']").get_attribute("href")
+        from urllib.parse import unquote
+        wa_text = unquote(wa.split("text=", 1)[1])
+        check(wa.startswith("https://wa.me/?text="), "WhatsApp button opens WhatsApp with a message")
+        check("day 1" in wa_text and "13:15" in wa_text and "maps.google.com" in wa_text, "day summary has the shifted times and map links")
+        check("\n" in wa_text and "PIN" not in wa_text and "HMTTHPRHP2" not in wa_text, "summary has line breaks and no booking codes")
+        page.evaluate("navigator.share = undefined; window.__copied = null; navigator.clipboard.writeText = t => { window.__copied = t; return Promise.resolve(); }")
+        page.click("button[title='Send this day to another phone']")
+        page.wait_for_selector("#banner.ok")
+        check((page.evaluate("window.__copied") or "").startswith("Portugal trip, day 1"), "Share copies the summary when the share menu is missing")
         page.click("button[title='Back to the planned times']")
         check(page.locator(".stop .time").first.inner_text() == "12:15", "reset brings back the planned times")
         # Interactive maps replace image links.
