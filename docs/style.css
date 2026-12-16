@@ -82,3 +82,44 @@ main{max-width:1450px;padding:26px}.card{padding:20px}.top{min-height:64px}.top 
 @media(min-width:1000px){.tabs{position:fixed;left:0;top:64px;bottom:0;width:200px;display:flex;flex-direction:column;justify-content:start;padding:20px 12px}.tabs button{flex:0 0 48px;justify-content:start;padding:12px}.tabs button[data-tab=settings]{flex:0 0 48px}main{margin-left:200px}#banner{margin-left:220px}}
 @media(max-width:999px){main{padding:14px}.map-layout{grid-template-columns:1fr}#interactive-map{position:relative;top:0;height:420px}.top h1{font-size:23px}.tabs{top:64px}.tabs button{font-size:14px}.tabs{gap:2px;padding:6px}.daychips{gap:4px}.daychips button{font-size:14px}.stop>button{grid-template-columns:26px 28px 48px 1fr;gap:6px}.card{padding:14px}}
 [hidden]{display:none!important}
+
+/* Light theme, Google Material style (Yaron, 16.12.2026: softer, lighter, less bulky). Overrides the blocks above. */
+:root{--navy:#1F1F1F;--blue:#0B57D0;--accent:#1A73E8;--tonal:#E8F0FE;--bg:#F8F9FA;--line:#E3E3E3;--text:#1F1F1F;--muted:#5F6368;--green:#146C2E;--greenbg:#E6F4EA;--amber:#8A5300;--amberbg:#FEF7E0;--red:#B3261E}
+html,body{font-family:system-ui,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+.top{background:#fff;color:var(--text);border-bottom:1px solid var(--line);box-shadow:none;min-height:60px}
+.top h1{font-size:22px;font-weight:500;letter-spacing:.1px}
+.icon-btn{color:var(--muted);border-radius:50%}
+.icon-btn:hover{background:#F1F3F4}
+.tabs{background:#fff;border-color:var(--line);top:60px}
+.tabs button{font-weight:500;color:var(--muted);border-radius:999px}
+.tabs button:hover{background:#F1F3F4}
+.tabs button.active{background:var(--tonal);color:var(--blue)}
+.count{background:var(--amberbg);color:var(--amber);font-weight:500}
+.card{border:1px solid var(--line);border-radius:16px;box-shadow:none}
+.card h2,.dayhead h2,.place-page h2{color:var(--text)!important;font-weight:500}
+.daychips button{border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--muted);font-weight:500;background-image:none!important}
+.daychips button:hover{background:#F1F3F4}
+.daychips button.active{background:var(--tonal)!important;border-color:var(--tonal)!important;color:var(--blue)!important}
+.act{border:1px solid #DADCE0;border-radius:999px;color:var(--blue);font-weight:500;background:#fff;padding:0 14px}
+.act:hover{background:#F6F9FE;border-color:#C6D7F7}
+.primary{background:var(--accent);border-radius:999px;font-weight:500}
+.start span,label,.facts dt{color:var(--muted);font-weight:500;letter-spacing:.4px}
+.start input,.map-toolbar input,.map-toolbar select,input[type=password],input[type=text]{border:1px solid #DADCE0;border-radius:8px}
+.time{font-weight:500;color:var(--text)}
+.stop{border-color:#EEEEEE}
+.stop>button:hover,.map-row:hover{background:#F8F9FA}
+.badge{font-weight:500;box-shadow:none}
+.story{background:#F8F9FA;border-radius:12px}
+.story summary{color:var(--blue);font-weight:500}
+a{color:var(--blue);font-weight:500}
+.banner{border-radius:12px}
+.banner.info{background:var(--tonal);color:var(--blue)}
+.seg{border-color:#DADCE0;border-radius:999px}
+.seg button{color:var(--muted);font-weight:500}
+.seg button.active{background:var(--tonal);color:var(--blue)}
+.map-legend h3{color:var(--text);font-weight:500}
+.map-row{border-bottom-color:#EEEEEE;color:var(--text)}
+#interactive-map{border-color:var(--line);border-radius:16px}
+:focus-visible{outline:2px solid var(--accent)}
+@media(min-width:1000px){.tabs{top:60px;border-right:1px solid var(--line);border-bottom:0;background:#fff}.tabs button{flex:0 0 44px}}
+@media(max-width:999px){.tabs{top:60px}}

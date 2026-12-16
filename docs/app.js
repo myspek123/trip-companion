@@ -115,7 +115,7 @@ function renderDays(v) {
   const chips = el("div", {class: "daychips", role: "tablist"});
   trip.days.forEach((d, i) => {
     const active = d.id === state.day;
-    chips.append(el("button", {type: "button", class: active ? "active" : "", style: active ? `background:${d.color};border-color:${d.color}` : "",
+    chips.append(el("button", {type: "button", class: active ? "active" : "", 
       onclick: () => { state.day = d.id; state.open = null; localStorage.setItem(LS.day, d.id); render(); }},
       "Day " + (i + 1), el("br"), d.label));
   });
@@ -133,7 +133,7 @@ function renderDays(v) {
   });
   const head = el("div", {class: "card"},
     el("div", {class: "dayhead"},
-      el("h2", {style: `color:${day.color}`}, day.label + "  " + day.title),
+      el("h2", {}, day.label + "  " + day.title),
       el("div", {class: "start"}, el("span", {}, "Start"), startInput,
         shift ? el("button", {type: "button", class: "act", title: "Back to the planned times", "aria-label": "Back to the planned times",
           onclick: () => { localStorage.removeItem(LS.shift(day.id)); render(); }}, "↺") : null)),
