@@ -20,7 +20,8 @@ jobs:
         with:
           node-version: '22'
       - run: python -m pip install -r requirements-cloud.txt
-      - run: python -m playwright install --with-deps chrome
+      - name: Check hosted Google Chrome
+        run: google-chrome --version
       - name: Syntax and offline cache
         run: |
           node --check docs/app.js
