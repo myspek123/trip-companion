@@ -305,11 +305,12 @@ function renderPlace(v,id,key) {
   const day=trip.days.find(d=>d.id===dayId); const stop=day?.stops[Number(index)];
   v.append(el("button",{class:"act",onclick:()=>{if(returnHash)history.back();else switchTab("days");}},"Back"));
   v.append(el("article",{class:"place-page card"},el("h2",{},p.name),
-    stop ? el("p",{class:"muted"},day.label+" | "+stop.t+(stop.opt?" | Optional":"")) : null,
+    stop ? el("p",{class:"muted"},day.label+" | "+stopTime(day,stop)+(stop.opt?" | Optional":"")) : null,
     detail(p,stop),
     ...trip.bookings.filter(b=>b.place===id).map(b=>el("section",{},el("h3",{},b.title),el("p",{},b.when),el("ul",{},b.lines.map(x=>el("li",{},x)))))
   ));
 }
+function stopTime(day,s) { return toTime(toMin(s.t)+Number(localStorage.getItem(LS.shift(day.id))||0)); }
 function routeLinks(day) {
   const pts=day.stops.filter(s=>!s.opt && place(s.p)).map(s=>place(s.p));
   const clean=pts.filter((p,i)=>!i || p.lat!==pts[i-1].lat || p.lon!==pts[i-1].lon);
@@ -345,14 +346,14 @@ function renderMap(v) {
     day.stops.forEach((s,i)=>{
       const p=place(s.p);if(!p)return;
       const color=markerColor(day,s);const number=s.n || "?";
-      const marker=L.marker([p.lat,p.lon],{icon:L.divIcon({className:"number-marker",html:"",iconSize:[36,36]}),title:p.name+" | "+s.t,alt:p.name,keyboard:true}).addTo(group);
+      const marker=L.marker([p.lat,p.lon],{icon:L.divIcon({className:"number-marker",html:"",iconSize:[36,36]}),title:p.name+" | "+stopTime(day,s),alt:p.name,keyboard:true}).addTo(group);
       // Text nodes keep all trip data escaped.
       marker.getElement().textContent=number; marker.getElement().style.background=color;
-      marker.bindTooltip(el("span",{},s.t+" | "+p.name+(s.opt?" | Optional":""),el("br"),p.what||s.text),{direction:"top"});
+      marker.bindTooltip(el("span",{},stopTime(day,s)+" | "+p.name+(s.opt?" | Optional":""),el("br"),p.what||s.text),{direction:"top"});
       marker.on("click",()=>openPlace(s.p,day.id+":"+i));
       if(!s.opt)points.push([p.lat,p.lon]);
       const row=el("button",{type:"button",class:"map-row",title:p.what||s.text,onclick:()=>openPlace(s.p,day.id+":"+i)},
-        el("span",{class:"badge",style:"background:"+color},number),el("span",{},s.t+" | "+p.name,el("small",{},(s.opt?"Optional | ":"")+(p.what||s.text))));
+        el("span",{class:"badge",style:"background:"+color},number),el("span",{},stopTime(day,s)+" | "+p.name,el("small",{},(s.opt?"Optional | ":"")+(p.what||s.text))));
       legend.append(row);entries.push({marker,row,text:(p.name+" "+p.what+" "+s.text).toLowerCase()});
     });
     if(points.length>1)L.polyline(points,{color:day.color,weight:2,dashArray:"5 9",interactive:false}).addTo(liveMap);
