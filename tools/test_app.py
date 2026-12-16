@@ -56,8 +56,8 @@ def run():
         # open a stop
         page.locator(".stop > button").nth(2).click()
         check(page.is_visible(".detail"), "tapping a stop opens its details")
-        check(page.locator(".detail a.act").count() == 2, "details show Google Maps and Waze")
-        check("google.com/maps" in page.locator(".detail a.act").first.get_attribute("href"), "Google Maps first by default")
+        check(page.locator(".detail a[title^='Open in']").count() == 2, "details show Google Maps and Waze")
+        check("google.com/maps" in page.locator(".detail a[title^='Open in']").first.get_attribute("href"), "Google Maps first by default")
         page.click(".story summary")
         page.click(".story summary")
         check(page.is_visible(".story p"), "story opens")
@@ -142,7 +142,7 @@ def run():
         page.click(".seg button:has-text('Waze')")
         page.click("#tabs button[data-tab=days]")
         page.locator(".stop > button").nth(2).click()
-        check("waze.com" in page.locator(".detail a.act").first.get_attribute("href"), "Waze first after choosing it")
+        check("waze.com" in page.locator(".detail a[title^='Open in']").first.get_attribute("href"), "Waze first after choosing it")
         page.click("#tabs button[data-tab=settings]")
         page.click(".seg button:has-text('Google Maps')")
         # sync
