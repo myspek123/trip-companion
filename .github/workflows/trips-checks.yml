@@ -27,7 +27,9 @@ jobs:
           node --check docs/sw.js
           python tools/stamp_cache.py --check
       - name: Test without wiki access or credentials
-        run: python tools/test_trips.py
+        run: |
+          python tools/test_trips.py
+          python tools/test_travel_doc.py
 
   deploy:
     name: Publish verified app
