@@ -1,4 +1,4 @@
-# Trip companion: design
+# Trips: design
 
 Read `wiki/protocols/app-ui-design-rules.md` in full first, every time. This file holds only what is specific to this app.
 
@@ -22,10 +22,14 @@ No orange, gold or saturated green/purple for day identities.
 
 ## Layout
 
-Desktop left navigation; phone hamburger menu for Days, Bookings, To book and Settings. Days combines Day 1?5 and All tabs, the interactive map and matching stop list on one screen. Map numbers keep the itinerary references;
+Desktop left navigation; phone hamburger menu for Days, Bookings, To book and Settings. Days combines Day 1-5 and All tabs, the interactive map and matching stop list on one screen. Map numbers keep the itinerary references;
 hover shows a summary, click opens a full place page with a way back. The whole-trip map has day-specific numbering.
 Street tiles need internet; saved place information does not.
 
 ## Plan content
 
 Anything not in Yaron's original plan is optional and grey. Times shift with the day's start time; fixed bookings do not.
+
+## Trip library, 16.12.2026
+
+App name: Trips; suitcase icon, no destination initials. Trips is the first navigation entry, with Active and Archived filters and compact rows. Click a trip name to open its existing Days screen; archive and restore are icon actions with accessible names. Archived trips remain fully readable. Keep Portugal selected after migration and preserve its previous device preferences. Future trip sources use stable IDs inside the approved wiki backup; creation is agent-managed for now. Never invent itinerary items, delete a trip on archive, or archive by date automatically.

@@ -1,6 +1,6 @@
 {
-  "name": "Trip companion",
-  "short_name": "Trip",
+  "name": "Trips",
+  "short_name": "Trips",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

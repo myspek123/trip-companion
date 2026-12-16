@@ -62,22 +62,29 @@ def icons():
     for size in (192, 512):
         im = Image.new("RGB", (size, size), "#1F3864")
         dr = ImageDraw.Draw(im)
-        f = ImageFont.truetype(r"C:\Windows\Fonts\arialbd.ttf", int(size * 0.42))
-        dr.text((size / 2, size / 2), "PT", font=f, fill="white", anchor="mm")
-        dr.ellipse([size * 0.70, size * 0.12, size * 0.86, size * 0.28], fill="#9BB2CB")
+        # A suitcase belongs to every trip; no destination initials.
+        def box(coords): return [round(v * size) for v in coords]
+        dr.rounded_rectangle(box([.23,.32,.77,.76]),radius=round(size*.045),outline='white',width=round(size*.035))
+        dr.rounded_rectangle(box([.40,.22,.60,.34]),radius=round(size*.025),outline='white',width=round(size*.03))
+        for x in (.35,.65): dr.line(box([x,.34,x,.74]),fill='#9BB2CB',width=round(size*.03))
         im.save(os.path.join(DOCS, f"icon-{size}.png"))
 
 
 def main():
     raw = open(DATA, "rb").read()
     d = json.loads(raw)
-    blob = encrypt(raw, passphrase())
+    library = DATA.parent / "trips.json"
+    if library.exists():
+        from trips import validate
+        d["library"] = validate(json.loads(library.read_text(encoding="utf-8")))
+    published = json.dumps(d, ensure_ascii=False).encode("utf-8")
+    blob = encrypt(published, passphrase())
     json.dump(blob, open(os.path.join(DOCS, "data.enc.json"), "w"))
     os.makedirs(EXPORTS, exist_ok=True)
     open(os.path.join(EXPORTS, "portugal-trip.kml"), "w", encoding="utf-8").write(kml(d))
     icons()
-    h = hashlib.sha256(raw)
-    for name in ("app.js", "style.css", "index.html"):
+    h = hashlib.sha256(published)
+    for name in ("app.js", "style.css", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"):
         h.update(open(os.path.join(DOCS, name), "rb").read())
     for i in range(1, 6):
         mp = os.path.join(DOCS, "maps", f"day-{i}.png")

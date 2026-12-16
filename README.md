@@ -1,4 +1,4 @@
-# Trip companion
+# Trips
 
 Offline trip app for the phone: day plans with times, maps, stories, bookings and a booking checklist.
 First trip: Portugal, 20.12.2026 to 24.12.2026.
@@ -51,7 +51,7 @@ The local, git-ignored `data/source-path.txt` resolves the canonical source for 
 
 ## Web and interactive maps (Codex review, 16.12.2026)
 
-The same site runs in a desktop browser or as an installed phone app. Days combines Day 1?5 and All tabs with the map and matching list, searchable numbered markers and a matching place list. Hover previews a place; click opens its full page, including address, calls, website, story and navigation. Browser Back returns to the previous view. Google Maps routes are split at the mobile waypoint limit rather than silently dropping places. Connecting lines show visit order only.
+The same site runs in a desktop browser or as an installed phone app. Days combines Day 1-5 and All tabs with the map and matching list, searchable numbered markers and a matching place list. Hover previews a place; click opens its full page, including address, calls, website, story and navigation. Browser Back returns to the previous view. Google Maps routes are split at the mobile waypoint limit rather than silently dropping places. Connecting lines show visit order only.
 
 Street tiles are provided by OpenStreetMap and require internet. Place data, stories, navigation links and Leaflet are saved offline. Place photographs and cached weather are available offline after loading; street tiles, external articles and streaming audio need internet. Google My Maps import is not required for this app. Yaron has prepared a Google My Maps copy; adding it requires its URL, which has not been supplied.
 
@@ -63,4 +63,24 @@ Backup approved and configured on 16.12.2026. No new database was created. Brows
 
 Copy writes the selected day summary, shifted times and navigation links to the clipboard and shows confirmation. Desktop WhatsApp opens WhatsApp Web; phone WhatsApp uses its mobile link. Neither action sends a message automatically. The phone hamburger menu opens Days, Bookings, To book and Settings.
 
-The site supports home-screen installation; installation on Yaron's chosen phone remains unverified. Printable itinerary images are absent from the current public site but remain in earlier Git history. Security changes await Yaron's choice.
+Installed and unlocked on Yaron's S20 FE (SM_G781B), 16.12.2026; standalone launch and physical-phone offline reload verified. Printable itinerary images are absent from the current public site but remain in earlier Git history. Security changes await Yaron's choice.
+
+## Trip library
+
+The app and phone launcher are named Trips, with a suitcase icon. The Trips section has Active and Archived lists. Archiving keeps every itinerary, place, photograph reference and booking available; click the archived trip to open it, or restore it to Active. Nothing archives automatically after a date.
+
+Future trips are agent-managed in `trips.json` next to the canonical wiki `trip.json`, within the same approved wiki daily backup scope and retention/failure reporting. `tools/trips.py` creates, lists, renames, archives, restores and explicitly deletes these records by stable ID; source changes are versioned in the sibling `trip-library-history` folder. No new trip is created merely to demonstrate the feature. Run build and both browser suites, then publish. Add itinerary details to that trip record using the same days/places/bookings/todo schema as Portugal. Creation directly on the phone and Google Sheet sync are not implemented.
+
+Example: `py -3 tools/trips.py add "Japan" --start 2027-04-01 --end 2027-04-10`. This is an example command only; no Japan trip has been created. `py -3 tools/trips.py list` returns stable IDs. Use `archive ID` or `restore ID`; `update ID --name "New name"` preserves the ID. Delete requires `delete ID --confirm-id ID` and keeps the previous source in history. The primary Portugal source remains in `trip.json`.
+
+The encrypted download includes the whole collection. Existing single-trip browser storage is retained. Each new trip has separate device-local ticks, start times and selected day. Device archive choices override the source status and survive download updates; they are preferences, not changes to the canonical source. These preferences remain outside the file backup, as before.
+
+| Action | What changes | What stays |
+|---|---|---|
+| Archive in the app | Hides that trip from Active on this device | Full trip remains in Archived and in the wiki source |
+| Restore in the app | Returns the trip to Active on this device | All saved trip information and device state |
+| Archive/restore using source tool | Published default status after next build | Entire trip and its stable ID; device overrides take precedence |
+| Source delete with exact ID confirmation | Removes only that trip from future publications | Previous source retained in history; cached device copies can remain until refresh |
+| Remove saved plans from this device | All cached trips, passphrase and device preferences | All canonical wiki sources and the encrypted online download |
+
+Additional validation: `py -3 tools/test_trips.py` uses invented trips to check old-storage migration, archive/reopen/restore, per-trip isolation and source management.

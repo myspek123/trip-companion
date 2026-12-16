@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF">
-<title>Trip</title>
+<title>Trips</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -14,12 +14,13 @@
 <body>
 <header class="top">
   <button id="btn-menu" class="icon-btn" type="button" title="Menu" aria-label="Menu" aria-expanded="false" aria-controls="tabs"></button>
-  <h1 id="title">Trip</h1>
+  <h1 id="title">Trips</h1>
   <button id="btn-sync" class="icon-btn" type="button" title="Get the latest plan" aria-label="Get the latest plan">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9"/><path d="M18.5 3v4.2h-4.2M5.5 21v-4.2h4.2"/></svg>
   </button>
 </header>
 <nav class="tabs" id="tabs" hidden>
+  <button type="button" data-tab="trips"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V4h6v3M8 7v13M16 7v13"/></svg><span>Trips</span></button>
   <button type="button" data-tab="days" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Days</span></button>
   <button type="button" data-tab="bookings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M8.5 9h7M8.5 13h5"/></svg><span>Bookings</span></button>
   <button type="button" data-tab="todo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg><span>To book</span> <span id="todo-count" class="count" hidden></span></button>

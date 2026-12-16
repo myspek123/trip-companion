@@ -195,3 +195,16 @@ a{color:var(--blue);font-weight:500}
   body.menu-open .tabs button{flex:0 0 48px;flex-direction:row;justify-content:flex-start;gap:14px;font-size:16px;padding:0 14px}
   body.menu-open .tabs button .count{position:static;margin:0 0 0 auto}
 }
+
+/* Trips library uses the established light list design. */
+.trip-library-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.trip-library-head h2{margin:0;font-size:22px;font-weight:400}
+.trip-library{background:#fff;border:1px solid var(--line);border-radius:13px;padding:0 16px}
+.trip-library>p{padding:8px 0}
+.trip-library-row{display:flex;align-items:center;gap:16px;border-bottom:1px solid var(--line);padding:12px 0}
+.trip-library-row:last-child{border-bottom:0}
+.trip-open{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:4px;flex:1;min-width:0;min-height:64px;border:0;background:transparent;color:var(--text);font:inherit;cursor:pointer;overflow-wrap:anywhere}
+.trip-name{font-size:18px;color:var(--navy)}
+.trip-open:hover .trip-name{text-decoration:underline}
+.trip-notes{white-space:pre-wrap;max-width:70ch}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}

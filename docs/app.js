@@ -1,9 +1,13 @@
 /* Trip companion: offline trip plan. Data is encrypted in data.enc.json and kept on the phone after unlock. */
 "use strict";
 
+const PRIMARY_TRIP = "portugal-2026-12";
+let activeTripId = localStorage.getItem("tc.activeTrip") || PRIMARY_TRIP;
+const tripKey = key => activeTripId === PRIMARY_TRIP ? "tc." + key : "tc.trip." + activeTripId + "." + key;
+let publishedTrips = null;
 const LS = {
-  data: "tc.data", pass: "tc.pass", synced: "tc.synced", nav: "tc.nav", tab: "tc.tab", day: "tc.day",
-  shift: id => "tc.shift." + id, ticks: "tc.ticks",
+  data: "tc.data", pass: "tc.pass", synced: "tc.synced", nav: "tc.nav", get tab() { return tripKey("tab"); }, get day() { return tripKey("day"); },
+  shift: id => tripKey("shift." + id), get ticks() { return tripKey("ticks"); },
 };
 const ICON = {air: "✈️", car: "🚗", hist: "🏛️", church: "⛪", castle: "🏰", food: "🍴", walk: "🚶", view: "📷",
   tram: "🚋", jew: "✡️", shop: "📚", home: "🏠", music: "🎵", ruin: "🏚️", park: "🅿️", bus: "🚌", beach: "🏖️",
@@ -135,8 +139,9 @@ function iact(tag, attrs, name, label, value) {
 const WX_ICON = c => c === 0 ? "☀️" : c <= 2 ? "🌤️" : c === 3 ? "☁️" : c <= 48 ? "🌫️" : c <= 67 ? "🌧️" : c <= 77 ? "🌨️" : c <= 82 ? "🌦️" : "⛈️";
 const WX_WORD = c => c === 0 ? "Clear" : c <= 2 ? "Partly cloudy" : c === 3 ? "Cloudy" : c <= 48 ? "Fog" : c <= 57 ? "Drizzle" : c <= 67 ? "Rain" : c <= 77 ? "Snow" : c <= 82 ? "Showers" : "Thunderstorm";
 let wxOpen = false, wxBusy = false;
-function wxCache(day) { try { return JSON.parse(localStorage.getItem("tc.wx." + day.id) || "null"); } catch { return null; } }
+function wxCache(day) { try { return JSON.parse(localStorage.getItem(tripKey("wx." + day.id)) || "null"); } catch { return null; } }
 async function fetchWeather(day) {
+  const cacheKey = tripKey("wx." + day.id);
   const areas = [];
   for (const a of day.weather || []) {
     const q = new URLSearchParams({latitude: a.lat, longitude: a.lon, timezone: "Europe/Lisbon", start_date: day.date, end_date: day.date,
@@ -148,7 +153,7 @@ async function fetchWeather(day) {
       day: {code: j.daily.weather_code[0], max: Math.round(j.daily.temperature_2m_max[0]), min: Math.round(j.daily.temperature_2m_min[0]), rain: j.daily.precipitation_probability_max[0]},
       hours: j.hourly.time.map((t, i) => ({h: Number(t.slice(11, 13)), t: Math.round(j.hourly.temperature_2m[i]), p: j.hourly.precipitation_probability[i], c: j.hourly.weather_code[i]}))});
   }
-  localStorage.setItem("tc.wx." + day.id, JSON.stringify({at: nowStamp(), ts: Date.now(), areas}));
+  localStorage.setItem(cacheKey, JSON.stringify({at: nowStamp(), ts: Date.now(), areas}));
 }
 async function refreshWeather(day, manual) {
   if (wxBusy) return;
@@ -197,7 +202,7 @@ function render() {
   const v = $("view"); v.replaceChildren();
   const route = location.hash.match(/^#place\/([^/]+)(?:\/(.*))?$/);
   if (route && place(decodeURIComponent(route[1]))) { renderPlace(v, decodeURIComponent(route[1]), decodeURIComponent(route[2] || "")); return; }
-  ({days: renderDays, bookings: renderBookings, todo: renderTodo, settings: renderSettings})[state.tab](v);
+  ({trips: renderTrips, days: renderDays, bookings: renderBookings, todo: renderTodo, settings: renderSettings})[state.tab](v);
 }
 
 function defaultDay() {
@@ -207,6 +212,12 @@ function defaultDay() {
 }
 
 function renderDays(v) {
+  if (!trip.days.length || !trip.days.some(d => d.stops.length)) {
+    v.append(el("section", {class:"card"}, el("h2",{},trip.trip.title),
+      el("p",{},trip.trip.dates || ""), trip.trip.notes ? el("p",{class:"trip-notes"},trip.trip.notes) : null,
+      el("p",{class:"muted"},"The itinerary has not been added yet.")));
+    return;
+  }
   if (state.day !== "all" && !trip.days.some(d => d.id === state.day)) state.day = defaultDay();
   const pick = id => { wxOpen = false; state.day = id; localStorage.setItem(LS.day, id); render(); };
   const chips = el("div", {class: "daychips", role: "tablist"});
@@ -217,7 +228,7 @@ function renderDays(v) {
   v.append(chips);
 
   const day = state.day === "all" ? null : trip.days.find(d => d.id === state.day);
-  if (day) {
+  if (day && day.stops.length) {
     const shift = Number(localStorage.getItem(LS.shift(day.id)) || 0);
     const base = toMin(day.stops[0].t);
     const startInput = el("input", {type: "time", value: toTime(base + shift), "aria-label": "Start time of the day"});
@@ -373,7 +384,7 @@ function renderSettings(v) {
     el("p", {class: "muted"}, "Last downloaded " + (localStorage.getItem(LS.synced) || "never"))));
   v.append(el("div", {class: "card"}, el("h2", {}, "This phone"),
     iact("button", {type: "button", class: "act ic-only danger", onclick: () => {
-      if (!confirm("Remove the trip plan, your ticks and the passphrase from this phone? The plan stays online; you will need the passphrase to open it again.")) return;
+      if (!confirm("Remove all saved trips, archive choices, ticks, start times and the passphrase from this device? The wiki-backed trips stay online; you will need the passphrase to download them again.")) return;
       Object.keys(localStorage).filter(k => k.startsWith("tc.")).forEach(k => localStorage.removeItem(k));
       location.reload();
     }}, "remove", "Remove the plan from this phone")));
@@ -391,7 +402,7 @@ async function sync(manual) {
     const changed = JSON.stringify(data) !== localStorage.getItem(LS.data);
     localStorage.setItem(LS.data, JSON.stringify(data));
     localStorage.setItem(LS.synced, nowStamp());
-    trip = data; render();
+    applyPublished(data); render();
     if (manual || changed) banner("ok", changed ? "The plan was updated." : "You have the latest plan.");
   } catch (e) {
     if (manual) banner("warn", (!navigator.onLine || e.message === "offline" || e.name === "TypeError") ? "No internet. Showing the plan saved on this phone." : "Could not get the latest plan: " + e.message);
@@ -416,9 +427,9 @@ async function unlock(ev) {
 }
 
 function start(data) {
-  trip = data;
-  $("title").textContent = trip.trip.title;
-  document.title = trip.trip.title + " | Trip companion";
+  applyPublished(data);
+  $("title").textContent = "Trips";
+  document.title = "Trips";
   $("unlock").hidden = true; $("tabs").hidden = false;
   render();
 }
@@ -439,6 +450,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 function switchTab(tab) {
   document.body.classList.remove("menu-open");
+  $("btn-menu").setAttribute("aria-expanded", "false");
   state.tab=tab; state.open=null; localStorage.setItem(LS.tab,tab);
   history.pushState(null,"","#"+tab); banner(null); render(); window.scrollTo(0,0);
 }
@@ -450,7 +462,7 @@ function openPlace(id,key="") {
 window.addEventListener("popstate",()=>{
   if(!trip)return;
   const tab=location.hash.slice(1);
-  if(["days","bookings","todo","settings"].includes(tab))state.tab=tab;
+  if(["trips","days","bookings","todo","settings"].includes(tab))state.tab=tab;
   render();
 });
 function renderPlace(v,id,key) {
@@ -508,3 +520,50 @@ async function shareDay(day) {
   }
   banner("ok", "Day " + (trip.days.indexOf(day) + 1) + " copied. Paste it in any message, email or chat.");
 }
+
+
+/* Trip library: source files remain in the approved wiki backup. Archive is a device preference. */
+function tripList() {
+  const {library, ...primary} = publishedTrips;
+  return [{id: PRIMARY_TRIP, data: primary}, ...(library || []).map(data => ({id:data.trip.id, data}))];
+}
+function applyPublished(data) {
+  publishedTrips = data;
+  const entries = tripList();
+  if (!entries.some(e => e.id === activeTripId)) activeTripId = PRIMARY_TRIP;
+  localStorage.setItem("tc.activeTrip", activeTripId);
+  trip = entries.find(e => e.id === activeTripId).data;
+}
+function archivedTrips() { return JSON.parse(localStorage.getItem("tc.archivedTrips") || "{}"); }
+function tripArchived(entry) { return archivedTrips()[entry.id] ?? !!entry.data.trip.archived; }
+function selectTrip(id) {
+  activeTripId = id; applyPublished(publishedTrips);
+  state = {tab:"days", day:localStorage.getItem(LS.day)||"", open:null};
+  wxOpen=false; returnHash="";
+  switchTab("days");
+}
+let libraryView = localStorage.getItem("tc.libraryView") || "active";
+function renderTrips(v) {
+  const toolbar = el("div",{class:"trip-library-head"},el("h2",{},"Trips"));
+  const modes = el("div",{class:"seg",role:"group","aria-label":"Trips to show"});
+  for (const [mode, label] of [["active","Active"],["archived","Archived"]]) {
+    modes.append(el("button",{type:"button",class:libraryView===mode?"active":"","aria-pressed":String(libraryView===mode),onclick:()=>{libraryView=mode;localStorage.setItem("tc.libraryView",mode);render();}},label));
+  }
+  toolbar.append(modes);v.append(toolbar);
+  const list=el("div",{class:"trip-library"});
+  const entries=tripList().filter(e=>tripArchived(e)===(libraryView==="archived"));
+  if (!entries.length) list.append(el("p",{class:"muted"},libraryView==="archived"?"No archived trips.":"No active trips. Open Archived to revisit a trip."));
+  for (const entry of entries) {
+    const archived=tripArchived(entry);
+    const open=el("button",{type:"button",class:"trip-open",onclick:()=>selectTrip(entry.id)},
+      el("span",{class:"trip-name"},entry.data.trip.title),el("span",{class:"muted"},entry.data.trip.dates||""));
+    list.append(el("div",{class:"trip-library-row"},open,
+      iact("button",{type:"button",onclick:()=>{
+        const flags=archivedTrips();flags[entry.id]=!archived;
+        localStorage.setItem("tc.archivedTrips",JSON.stringify(flags));render();
+        banner("ok",entry.data.trip.title+(archived?" restored to Active.":" archived. You can open it in Archived."));
+      }},archived?"reset":"archive",(archived?"Restore ":"Archive ")+entry.data.trip.title)));
+  }
+  v.append(list);
+}
+SVG.archive = '<svg viewBox="0 0 24 24" class="ln"><path d="M4 8v12h16V8M3 4h18v4H3zM9 12h6"/></svg>';
