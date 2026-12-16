@@ -9,7 +9,7 @@ permissions:
 jobs:
   checks:
     name: Synthetic browser checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -33,7 +33,7 @@ jobs:
     name: Publish verified app
     needs: checks
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       pages: write
