@@ -42,8 +42,8 @@ def run():
     srv = serve()
     url = f"http://127.0.0.1:{PORT}/"
     with sync_playwright() as p:
-        b = p.chromium.launch()
-        ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+        b = p.chromium.launch(channel="chrome")
+        ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, permissions=["clipboard-read", "clipboard-write"])
         page = ctx.new_page()
         errors = []
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
@@ -115,10 +115,9 @@ def run():
         check(wa.startswith("https://web.whatsapp.com/send?text="), "WhatsApp on the computer opens WhatsApp Web with the message")
         check("day 1" in wa_text and "13:15" in wa_text and "maps.google.com" in wa_text, "day summary has the shifted times and map links")
         check("\n" in wa_text and "PIN" not in wa_text and "HMTTHPRHP2" not in wa_text, "summary has line breaks and no booking codes")
-        page.evaluate("window.__copied = null; navigator.clipboard.writeText = t => { window.__copied = t; return Promise.resolve(); }")
         page.click("button[title='Copy this day to paste anywhere']")
         page.wait_for_selector("#banner.ok")
-        check((page.evaluate("window.__copied") or "").startswith("Portugal trip, day 1"), "Copy puts the day summary on the clipboard")
+        check(page.evaluate("navigator.clipboard.readText()").replace("\r\n", "\n") == wa_text, "Copy puts the day summary on the clipboard")
         page.click("button[title='Back to the planned times']")
         check(page.locator(".map-row .time").first.inner_text() == "12:15", "reset brings back the planned times")
         # Interactive maps replace image links.
@@ -150,6 +149,14 @@ def run():
         for i in range(5):
             page.locator(".daychips button").nth(i).click()
             check(page.locator(".map-row").count() > 5, f"day {i + 1} shows its stops")
+        # A shifted day must retain explicit accommodation and car-return deadlines.
+        for day_index, label, expected in ((3, "Check out by", "12:00"), (4, "Check out by", "11:00"), (4, "Return the car", "16:00")):
+            page.locator(".daychips button").nth(day_index).click()
+            page.fill(".start input", "09:30")
+            page.dispatch_event(".start input", "change")
+            row = page.locator(".map-row").filter(has_text=label).first
+            check(row.locator(".time").inner_text() == expected, "shift keeps " + label + " fixed on day " + str(day_index + 1))
+            page.click("button[title='Back to the planned times']")
         # bookings
         nav(page, "bookings")
         check(page.locator(".bk").count() == 6, "six bookings")

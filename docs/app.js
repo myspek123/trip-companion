@@ -463,7 +463,10 @@ function renderPlace(v,id,key) {
     ...trip.bookings.filter(b=>b.place===id).map(b=>el("section",{},el("h3",{},b.title),el("p",{},b.when),el("ul",{},b.lines.map(x=>el("li",{},x)))))
   ));
 }
-function stopTime(day,s) { return toTime(toMin(s.t)+Number(localStorage.getItem(LS.shift(day.id))||0)); }
+function stopTime(day,s) {
+  const fixed = s.fixed === true || /^Check out by\b|^Return the car$/i.test(s.text || "");
+  return fixed ? s.t : toTime(toMin(s.t)+Number(localStorage.getItem(LS.shift(day.id))||0));
+}
 function routeUrls(day) {
   const pts=day.stops.filter(s=>!s.opt && place(s.p)).map(s=>place(s.p));
   const clean=pts.filter((p,i)=>!i || p.lat!==pts[i-1].lat || p.lon!==pts[i-1].lon);
