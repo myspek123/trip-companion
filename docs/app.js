@@ -139,7 +139,6 @@ function renderDays(v) {
           onclick: () => { localStorage.removeItem(LS.shift(day.id)); render(); }}, "↺") : null)),
     el("div", {class: "acts"},
       el("button", {class:"act",type:"button",title:"Map of the day",onclick:()=>{mapScope=day.id;switchTab("map");}}, "Map"),
-      el("button", {class:"act",type:"button",onclick:()=>{mapScope=day.id;switchTab("map");}}, "Routes"),
       day.audio ? el("a", {class: "act", href: day.audio, target: "_blank", rel: "noopener", title: "Listen to the stories of the day", "aria-label": "Listen to the stories of the day"}, "🎧 Listen") : null,
       el("button", {class: "act", type: "button", title: "Send this day to another phone", "aria-label": "Send this day to another phone", onclick: () => shareDay(day)}, "📤 Share"),
       el("a", {class: "act", href: "https://wa.me/?text=" + encodeURIComponent(dayShareText(day)), target: "_blank", rel: "noopener", title: "Send this day on WhatsApp", "aria-label": "Send this day on WhatsApp"}, "💬 WhatsApp")));
