@@ -62,7 +62,7 @@ def run():
         page.click(".story summary")
         check(page.is_visible(".story p"), "story opens")
         page.screenshot(path=os.path.join(SHOTS, "phone-stop.png"), full_page=True)
-        page.click("button:has-text('Back')")
+        page.click("button[title='Back']")
         # shift start time
         first = page.locator(".stop .time").first.inner_text()
         page.fill(".start input", "13:15")
@@ -72,6 +72,11 @@ def run():
         page.reload()
         page.wait_for_selector(".daychips")
         check(page.locator(".stop .time").first.inner_text() == "13:15", "new start time is kept after a refresh")
+        # Design rule: every action button is an icon with a tooltip and an accessible name, no action words.
+        acts = page.locator(".dayhead ~ .acts .act, .acts .act")
+        bad = [acts.nth(i).inner_text() for i in range(acts.count()) if acts.nth(i).locator("svg").count() == 0 or not acts.nth(i).get_attribute("aria-label") or (acts.nth(i).inner_text().strip() and not acts.nth(i).inner_text().strip()[0].isdigit() and not acts.nth(i).inner_text().strip().startswith("+"))]
+        check(acts.count() >= 4 and not bad, f"day actions are icons with names ({acts.count()} buttons) {bad}")
+        check(page.locator("a[title='Send this day on WhatsApp'] svg").get_attribute("style") == "color:#25D366", "WhatsApp uses its green mark")
         # Share the day: WhatsApp link carries the summary with the shifted times, no booking secrets.
         wa = page.locator("a[title='Send this day on WhatsApp']").get_attribute("href")
         from urllib.parse import unquote

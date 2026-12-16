@@ -68,8 +68,8 @@ function wazeUrl(p) { return `https://waze.com/ul?ll=${p.lat},${p.lon}&navigate=
 function telUrl(n) { return "tel:" + n.replace(/[^+\d]/g, ""); }
 function fmtPhone(n) { const d = n.replace(/[^+\d]/g, ""); const m = d.match(/^\+351(\d{3})(\d{3})(\d{3})$/); return m ? `+351 ${m[1]} ${m[2]} ${m[3]}` : n; }
 function navButtons(p) {
-  const g = el("a", {class: "act", href: gmapsUrl(p), target: "_blank", rel: "noopener", title: "Open in Google Maps", "aria-label": "Open in Google Maps"}, "📍 Google Maps");
-  const w = el("a", {class: "act", href: wazeUrl(p), target: "_blank", rel: "noopener", title: "Open in Waze", "aria-label": "Open in Waze"}, "🚘 Waze");
+  const g = iact("a", {href: gmapsUrl(p), target: "_blank", rel: "noopener"}, "gmaps", "Open in Google Maps");
+  const w = iact("a", {href: wazeUrl(p), target: "_blank", rel: "noopener"}, "waze", "Open in Waze");
   return navPref() === "waze" ? [w, g] : [g, w];
 }
 function dayRoute(day) {
@@ -90,6 +90,32 @@ function markerColor(day, s) {
   const p = place(s.p);
   if (s.n === "H" && p && p.type === "home") return HOME;
   return s.opt ? GREY : day.color;
+}
+
+
+/* ---------- icons (DESIGN.md: every action is an icon with a tooltip) ---------- */
+const SVG = {
+  map: '<svg viewBox="0 0 24 24" class="ln"><path d="M3 6.5v14l6-3 6 3 6-3v-14l-6 3-6-3-6 3z"/><path d="M9 3.5v14M15 6.5v14"/></svg>',
+  listen: '<svg viewBox="0 0 24 24" class="ln"><path d="M3.5 18v-5.5a8.5 8.5 0 0 1 17 0V18"/><path d="M20.5 18.5a2 2 0 0 1-2 2H17a1.5 1.5 0 0 1-1.5-1.5v-3.5A1.5 1.5 0 0 1 17 14h3.5zM3.5 18.5a2 2 0 0 0 2 2H7a1.5 1.5 0 0 0 1.5-1.5v-3.5A1.5 1.5 0 0 0 7 14H3.5z"/></svg>',
+  share: '<svg viewBox="0 0 24 24" class="ln"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 13.3l7.4 4.4M15.7 6.3l-7.4 4.4"/></svg>',
+  whatsapp: '<svg viewBox="0 0 24 24" class="fl" style="color:#25D366"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.39-1.47-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.07.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.19 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.69.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35M12.05 21.78h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.83 9.83 0 0 1 2.89 6.99c0 5.45-4.44 9.88-9.88 9.88m8.41-18.3A11.82 11.82 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.68 1.45h.01c6.55 0 11.89-5.34 11.89-11.89a11.82 11.82 0 0 0-3.48-8.41z"/></svg>',
+  gmaps: '<svg viewBox="0 0 24 24" class="fl" style="color:#EA4335"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>',
+  waze: '<svg viewBox="0 0 24 24" class="wz"><path d="M4.2 14.6C3 13.9 2.6 12.6 3.4 12c.6-.4.9-1 .9-2.2C4.3 5.9 7.8 3 12.3 3c4.7 0 8.2 3.3 8.2 7.4 0 3.9-3 6.3-6.4 6.5-1 .1-1.4.2-2.2.9-.8.7-2.1 1-3.4.6" style="fill:#fff;stroke:#33CCFF;stroke-width:1.8"/><circle cx="7.3" cy="18.6" r="1.8" style="fill:#33CCFF"/><circle cx="14.6" cy="18.3" r="1.8" style="fill:#33CCFF"/><circle cx="10" cy="9" r="1" style="fill:#1F1F1F"/><circle cx="15" cy="9" r="1" style="fill:#1F1F1F"/><path d="M9.6 12.2c1.4 1.3 3.8 1.3 5.2-.1" style="fill:none;stroke:#1F1F1F;stroke-width:1.4;stroke-linecap:round"/></svg>',
+  call: '<svg viewBox="0 0 24 24" class="fl"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg>',
+  book: '<svg viewBox="0 0 24 24" class="ln"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2.2a2 2 0 0 0 0 3.6V16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2.2a2 2 0 0 0 0-3.6z"/><path d="M14 6v2M14 11v2M14 16v2"/></svg>',
+  back: '<svg viewBox="0 0 24 24" class="ln"><path d="M20 12H5M11 18l-6-6 6-6"/></svg>',
+  reset: '<svg viewBox="0 0 24 24" class="ln"><path d="M3 4v6h6"/><path d="M3.6 15a8.5 8.5 0 1 0 2-8.8L3 10"/></svg>',
+  remove: '<svg viewBox="0 0 24 24" class="ln"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>',
+  days: '<svg viewBox="0 0 24 24" class="ln"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  bookings: '<svg viewBox="0 0 24 24" class="ln"><path d="M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M8.5 9h7M8.5 13h5"/></svg>',
+  todo: '<svg viewBox="0 0 24 24" class="ln"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg>',
+};
+function icon(name) { const t = document.createElement("template"); t.innerHTML = SVG[name]; return t.content.firstChild; }
+/* Icon action. label goes to the tooltip and the accessible name; value is visible text only when it is data (a phone number). */
+function iact(tag, attrs, name, label, value) {
+  const e = el(tag, Object.assign({class: "act" + (value ? "" : " ic-only"), title: label, "aria-label": label}, attrs), icon(name));
+  if (value) e.append(el("span", {}, value));
+  return e;
 }
 
 /* ---------- views ---------- */
@@ -135,13 +161,12 @@ function renderDays(v) {
     el("div", {class: "dayhead"},
       el("h2", {}, day.label + "  " + day.title),
       el("div", {class: "start"}, el("span", {}, "Start"), startInput,
-        shift ? el("button", {type: "button", class: "act", title: "Back to the planned times", "aria-label": "Back to the planned times",
-          onclick: () => { localStorage.removeItem(LS.shift(day.id)); render(); }}, "↺") : null)),
+        shift ? iact("button", {type: "button", onclick: () => { localStorage.removeItem(LS.shift(day.id)); render(); }}, "reset", "Back to the planned times") : null)),
     el("div", {class: "acts"},
-      el("button", {class:"act",type:"button",title:"Map of the day",onclick:()=>{mapScope=day.id;switchTab("map");}}, "Map"),
-      day.audio ? el("a", {class: "act", href: day.audio, target: "_blank", rel: "noopener", title: "Listen to the stories of the day", "aria-label": "Listen to the stories of the day"}, "🎧 Listen") : null,
-      el("button", {class: "act", type: "button", title: "Send this day to another phone", "aria-label": "Send this day to another phone", onclick: () => shareDay(day)}, "📤 Share"),
-      el("a", {class: "act", href: "https://wa.me/?text=" + encodeURIComponent(dayShareText(day)), target: "_blank", rel: "noopener", title: "Send this day on WhatsApp", "aria-label": "Send this day on WhatsApp"}, "💬 WhatsApp")));
+      iact("button", {type: "button", onclick: () => { mapScope = day.id; switchTab("map"); }}, "map", "Map of the day"),
+      day.audio ? iact("a", {href: day.audio, target: "_blank", rel: "noopener"}, "listen", "Listen to the stories of the day") : null,
+      iact("button", {type: "button", onclick: () => shareDay(day)}, "share", "Send this day to another phone"),
+      iact("a", {href: "https://wa.me/?text=" + encodeURIComponent(dayShareText(day)), target: "_blank", rel: "noopener"}, "whatsapp", "Send this day on WhatsApp")));
   v.append(head);
   if (shift) v.append(el("p", {class:"banner warn"}, "Suggested visit times shifted. Flights, car return, opening hours and any reserved entry times stay fixed. Check these before leaving."));
 
@@ -178,9 +203,9 @@ function detail(p, s) {
   if (facts.childNodes.length) d.append(facts);
   if (p.story) {
     const st = el("details", {class: "story", open:true}, el("summary", {}, "History and stories"), el("p", {}, p.story));
-    if (p.audio) st.append(el("p", {}, el("a", {href: p.audio, target: "_blank", rel: "noopener"}, "🎧 Listen")));
+    if (p.audio) st.append(el("p", {}, iact("a", {href: p.audio, target: "_blank", rel: "noopener"}, "listen", "Listen to this story")));
     d.append(st);
-  } else if (p.audio) d.append(el("p", {}, el("a", {href: p.audio, target: "_blank", rel: "noopener"}, "🎧 Listen")));
+  } else if (p.audio) d.append(el("p", {}, iact("a", {href: p.audio, target: "_blank", rel: "noopener"}, "listen", "Listen to this story")));
   d.append(el("div", {class: "acts"}, navButtons(p)));
   return d;
 }
@@ -194,7 +219,7 @@ function renderBookings(v) {
       el("ul", {class: "lines"}, b.lines.map(l => el("li", {}, l))),
       p && p.address ? el("p", {}, p.address) : null,
       el("div", {class: "acts"},
-        b.phone ? el("a", {class: "act", href: telUrl(b.phone), title: "Call " + b.phone, "aria-label": "Call " + b.phone}, "📞 " + fmtPhone(b.phone)) : null,
+        b.phone ? iact("a", {href: telUrl(b.phone)}, "call", "Call " + fmtPhone(b.phone), fmtPhone(b.phone)) : null,
         p ? navButtons(p) : null)));
   }
 }
@@ -210,8 +235,8 @@ function renderTodo(v) {
       el("div", {},
         el("label", {for: "tk-" + item.id, class: "ttext", style: "text-transform:none;font-size:16px;font-weight:normal;color:inherit"}, item.text),
         el("div", {class: "acts"},
-          item.url ? el("a", {class: "act", href: item.url, target: "_blank", rel: "noopener", title: "Open the booking site", "aria-label": "Open the booking site"}, "🔗 Book") : null,
-          item.phone ? el("a", {class: "act", href: telUrl(item.phone), title: "Call " + item.phone, "aria-label": "Call " + item.phone}, "📞 " + fmtPhone(item.phone)) : null))));
+          item.url ? iact("a", {href: item.url, target: "_blank", rel: "noopener"}, "book", "Open the booking site") : null,
+          item.phone ? iact("a", {href: telUrl(item.phone)}, "call", "Call " + fmtPhone(item.phone), fmtPhone(item.phone)) : null))));
   }
   v.append(el("div", {class: "card todo"}, el("h2", {}, "To book"), ul));
 }
@@ -225,11 +250,11 @@ function renderSettings(v) {
     el("p", {}, "Plan version " + (trip.trip.updated || "")),
     el("p", {class: "muted"}, "Last downloaded " + (localStorage.getItem(LS.synced) || "never"))));
   v.append(el("div", {class: "card"}, el("h2", {}, "This phone"),
-    el("button", {type: "button", class: "act danger", onclick: () => {
+    iact("button", {type: "button", class: "act ic-only danger", onclick: () => {
       if (!confirm("Remove the trip plan, your ticks and the passphrase from this phone? The plan stays online; you will need the passphrase to open it again.")) return;
       Object.keys(localStorage).filter(k => k.startsWith("tc.")).forEach(k => localStorage.removeItem(k));
       location.reload();
-    }}, "🗑️ Remove the plan from this phone")));
+    }}, "remove", "Remove the plan from this phone")));
 }
 
 /* ---------- sync and unlock ---------- */
@@ -306,7 +331,7 @@ window.addEventListener("popstate",()=>{
 function renderPlace(v,id,key) {
   const p=place(id); const [dayId,index]=key.split(":");
   const day=trip.days.find(d=>d.id===dayId); const stop=day?.stops[Number(index)];
-  v.append(el("button",{class:"act",onclick:()=>{if(returnHash)history.back();else switchTab("days");}},"Back"));
+  v.append(iact("button",{type:"button",onclick:()=>{if(returnHash)history.back();else switchTab("days");}},"back","Back"));
   v.append(el("article",{class:"place-page card"},el("h2",{},p.name),
     stop ? el("p",{class:"muted"},day.label+" | "+stopTime(day,stop)+(stop.opt?" | Optional":"")) : null,
     detail(p,stop),
@@ -327,7 +352,8 @@ function routeUrls(day) {
   }return urls;
 }
 function routeLinks(day) {
-  return routeUrls(day).map((u,i)=>el("a",{class:"act",target:"_blank",rel:"noopener",href:u},"Google Maps | part "+(i+1)));
+  const urls=routeUrls(day);
+  return urls.map((u,i)=>iact("a",{target:"_blank",rel:"noopener",href:u},"gmaps","Route in Google Maps"+(urls.length>1?", part "+(i+1)+" of "+urls.length:""),urls.length>1?String(i+1):""));
 }
 /* Plain-text day summary for WhatsApp or the phone's share menu. No booking numbers or PINs. */
 function dayShareText(day) {
