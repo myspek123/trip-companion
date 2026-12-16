@@ -12,7 +12,7 @@ import rd_audio  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data" / "trip.json"
+from trip_source import DATA
 
 
 def day_text(d, day, i):

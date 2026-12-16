@@ -5,7 +5,8 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, "docs")
 SHOTS = os.path.join(ROOT, "test-shots")
-PASS = open(os.path.join(ROOT, "data", "PASSPHRASE.txt"), encoding="utf-8").read().strip()
+from trip_source import PASSFILE
+PASS = PASSFILE.read_text(encoding="utf-8").strip()
 PORT = 8765
 fails = []
 

@@ -12,8 +12,7 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.hazmat.primitives import hashes
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.join(ROOT, "data", "trip.json")
-PASSFILE = os.path.join(ROOT, "data", "PASSPHRASE.txt")
+from trip_source import DATA, PASSFILE
 DOCS = os.path.join(ROOT, "docs")
 EXPORTS = os.path.join(ROOT, "exports")
 ITER = 250_000

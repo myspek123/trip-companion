@@ -12,7 +12,7 @@ import matplotlib.pyplot as plt
 from matplotlib.font_manager import FontProperties
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.join(ROOT, "data", "trip.json")
+from trip_source import DATA
 OUT = os.path.join(ROOT, "docs", "maps")
 CACHE = os.path.join(os.environ.get("TEMP", "."), "pt_tiles")
 UA = {"User-Agent": "trip-companion-maps/1.0"}
