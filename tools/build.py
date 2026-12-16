@@ -64,7 +64,7 @@ def icons():
         dr = ImageDraw.Draw(im)
         f = ImageFont.truetype(r"C:\Windows\Fonts\arialbd.ttf", int(size * 0.42))
         dr.text((size / 2, size / 2), "PT", font=f, fill="white", anchor="mm")
-        dr.ellipse([size * 0.70, size * 0.12, size * 0.86, size * 0.28], fill="#F2B233")
+        dr.ellipse([size * 0.70, size * 0.12, size * 0.86, size * 0.28], fill="#9BB2CB")
         im.save(os.path.join(DOCS, f"icon-{size}.png"))
 
 

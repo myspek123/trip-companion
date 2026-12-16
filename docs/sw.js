@@ -1,5 +1,5 @@
 /* Offline cache. VERSION is rewritten by tools/build.py on every build. */
-const VERSION = "tc-226a0bc1ba";
+const VERSION = "tc-6a037bd484";
 const SHELL = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png",
   "leaflet.js", "leaflet.css", "data.enc.json", "maps/day-1.png", "maps/day-2.png", "maps/day-3.png", "maps/day-4.png", "maps/day-5.png"];
 
