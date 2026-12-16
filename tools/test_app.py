@@ -1,0 +1,140 @@
+"""Click through the app in a real browser (Playwright, Chromium) against a local server on 127.0.0.1."""
+import http.server, os, socketserver, threading, functools, sys
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DOCS = os.path.join(ROOT, "docs")
+SHOTS = os.path.join(ROOT, "test-shots")
+PASS = open(os.path.join(ROOT, "data", "PASSPHRASE.txt"), encoding="utf-8").read().strip()
+PORT = 8765
+fails = []
+
+
+def check(cond, msg):
+    print(("PASS " if cond else "FAIL ") + msg)
+    if not cond:
+        fails.append(msg)
+
+
+def serve():
+    h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=DOCS)
+    h.log_message = lambda *a: None
+    socketserver.TCPServer.allow_reuse_address = True
+    srv = socketserver.TCPServer(("127.0.0.1", PORT), h)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def no_hscroll(page):
+    return page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+
+
+def run():
+    os.makedirs(SHOTS, exist_ok=True)
+    srv = serve()
+    url = f"http://127.0.0.1:{PORT}/"
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+        page = ctx.new_page()
+        errors = []
+        page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(url)
+        check(page.is_visible("#unlock"), "unlock screen shows on first open")
+        page.fill("#pass", "wrong-pass")
+        page.click("#unlock button")
+        page.wait_for_selector("#banner.err")
+        check("Wrong passphrase" in page.inner_text("#banner"), "wrong passphrase is refused with a message")
+        page.fill("#pass", PASS)
+        page.click("#unlock button")
+        page.wait_for_selector(".daychips")
+        check(page.locator(".daychips button").count() == 5, "five day buttons")
+        page.screenshot(path=os.path.join(SHOTS, "phone-day1.png"), full_page=True)
+        check(no_hscroll(page), "no horizontal scroll on the phone, Days")
+        # open a stop
+        page.locator(".stop > button").nth(2).click()
+        check(page.is_visible(".detail"), "tapping a stop opens its details")
+        check(page.locator(".detail a.act").count() == 2, "details show Google Maps and Waze")
+        check("google.com/maps" in page.locator(".detail a.act").first.get_attribute("href"), "Google Maps first by default")
+        page.click(".story summary")
+        check(page.is_visible(".story p"), "story opens")
+        page.screenshot(path=os.path.join(SHOTS, "phone-stop.png"), full_page=True)
+        # shift start time
+        first = page.locator(".stop .time").first.inner_text()
+        page.fill(".start input", "13:15")
+        page.dispatch_event(".start input", "change")
+        check(page.locator(".stop .time").first.inner_text() == "13:15", f"start time moves the first stop ({first} to 13:15)")
+        check(page.locator(".stop .time").nth(1).inner_text() == "14:00", "the next stop moves by the same hour")
+        page.reload()
+        page.wait_for_selector(".daychips")
+        check(page.locator(".stop .time").first.inner_text() == "13:15", "new start time is kept after a refresh")
+        page.click("button[title='Back to the planned times']")
+        check(page.locator(".stop .time").first.inner_text() == "12:15", "reset brings back the planned times")
+        # day route and map links
+        check(page.locator("a[title='The whole day in Google Maps']").count() == 1, "day route link")
+        check(page.locator("a[title='Map of the day']").count() == 1, "day map link")
+        r = page.request.get(url + page.locator("a[title='Map of the day']").get_attribute("href"))
+        check(r.ok, "day map image loads")
+        for i in range(5):
+            page.locator(".daychips button").nth(i).click()
+            check(page.locator(".stop").count() > 5, f"day {i + 1} shows its stops")
+        # bookings
+        page.click("#tabs button[data-tab=bookings]")
+        check(page.locator(".bk").count() == 6, "six bookings")
+        check("TELSWZ" in page.inner_text("#view"), "flight booking number shown")
+        page.screenshot(path=os.path.join(SHOTS, "phone-bookings.png"), full_page=True)
+        check(no_hscroll(page), "no horizontal scroll, Bookings")
+        # to book
+        page.click("#tabs button[data-tab=todo]")
+        n0 = int(page.inner_text("#todo-count"))
+        page.locator(".todo input[type=checkbox]").first.check()
+        n1 = int(page.inner_text("#todo-count"))
+        check(n1 == n0 - 1, "ticking an item lowers the count")
+        page.reload()
+        page.wait_for_selector("#tabs")
+        check(page.locator(".todo input[type=checkbox]").first.is_checked(), "tick is kept after a refresh")
+        page.locator(".todo input[type=checkbox]").first.uncheck()
+        page.screenshot(path=os.path.join(SHOTS, "phone-todo.png"), full_page=True)
+        # settings: navigation preference
+        page.click("#tabs button[data-tab=settings]")
+        page.click(".seg button:has-text('Waze')")
+        page.click("#tabs button[data-tab=days]")
+        page.locator(".stop > button").nth(2).click()
+        check("waze.com" in page.locator(".detail a.act").first.get_attribute("href"), "Waze first after choosing it")
+        page.click("#tabs button[data-tab=settings]")
+        page.click(".seg button:has-text('Google Maps')")
+        # sync
+        page.click("#btn-sync")
+        page.wait_for_selector("#banner.ok", timeout=15000)
+        check("latest plan" in page.inner_text("#banner") or "updated" in page.inner_text("#banner"), "sync button reports the result")
+        # offline
+        page.click("#tabs button[data-tab=days]")
+        page.wait_for_timeout(1500)
+        check(page.evaluate("!!navigator.serviceWorker.controller"), "offline worker is active")
+        ctx.set_offline(True)
+        page.reload()
+        page.wait_for_selector(".daychips", timeout=10000)
+        check(page.locator(".stop").count() > 5, "works offline after a refresh")
+        page.click("#btn-sync")
+        page.wait_for_selector("#banner.warn", timeout=15000)
+        check("No internet" in page.inner_text("#banner"), "sync offline says there is no internet")
+        ctx.set_offline(False)
+        check(not errors, "console clean: " + "; ".join(errors[:3]))
+        # desktop widths
+        for w in (1280, 1366, 1536):
+            page.set_viewport_size({"width": w, "height": 900})
+            page.click("#tabs button[data-tab=days]")
+            check(no_hscroll(page), f"no horizontal scroll at {w}")
+        page.screenshot(path=os.path.join(SHOTS, "desktop-1280.png"), full_page=True)
+        # computed font size of a stop row
+        fs = page.evaluate("parseFloat(getComputedStyle(document.querySelector('.stop .txt')).fontSize)")
+        check(fs >= 14, f"stop text is {fs}px (minimum 14)")
+        b.close()
+    srv.shutdown()
+    print(f"\n{len(fails)} failed" if fails else "\nall passed")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(run())
