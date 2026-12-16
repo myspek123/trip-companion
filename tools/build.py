@@ -86,6 +86,8 @@ def main():
     h = hashlib.sha256(published)
     for name in ("app.js", "style.css", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"):
         h.update(open(os.path.join(DOCS, name), "rb").read())
+    sw_source = open(os.path.join(DOCS, "sw.js"), encoding="utf-8").read()
+    h.update(re.sub(r'const VERSION = "[^"]*";', 'const VERSION = "";', sw_source).encode("utf-8"))
     for i in range(1, 6):
         mp = os.path.join(DOCS, "maps", f"day-{i}.png")
         if os.path.exists(mp):
