@@ -238,7 +238,6 @@ function renderDays(v) {
   v.append(chips);
 
   const day = state.day === "all" ? null : trip.days.find(d => d.id === state.day);
-  if(TripsRemote.editable)v.append(iact("button",{type:"button",onclick:()=>{TripsRemote.editing=!TripsRemote.editing;render();}},"edit",TripsRemote.editing?"Finish editing":"Edit the plan"));
   if (day && day.stops.length) {
     const schedule = daySchedule(day);
     const shift = Number(localStorage.getItem(LS.shift(day.id)) || 0);
@@ -258,7 +257,7 @@ function renderDays(v) {
           day.audio ? iact("a", {href: day.audio, target: "_blank", rel: "noopener"}, "listen", "Listen to the stories of the day") : null,
           iact("button", {type: "button", onclick: () => shareDay(day)}, "copy", "Copy this day to paste anywhere"),
           iact("a", {href: (isPhone() ? "https://wa.me/?text=" : "https://web.whatsapp.com/send?text=") + encodeURIComponent(dayShareText(day)), target: "_blank", rel: "noopener"}, "whatsapp", "Send this day on WhatsApp"),
-          iact("button", {type:"button", "aria-pressed":String(scheduleEditing), onclick:()=>{scheduleEditing=!scheduleEditing;render();}}, "schedule", scheduleEditing?"Finish adjusting schedule":"Adjust the schedule"),
+          iact("button", {type:"button", "aria-pressed":String(scheduleEditing), onclick:()=>{scheduleEditing=!scheduleEditing;render();}}, "edit", scheduleEditing?"Finish editing":"Edit the plan"),
           routeLinks(day)))));
     const wp = weatherPanel(day); if (wp) v.append(wp);
     const wc = wxCache(day);
@@ -308,7 +307,7 @@ function renderDays(v) {
       let container=row;
       if(day&&scheduleEditing){
         container=el("div",{class:"schedule-row","data-schedule-key":item.key},row,scheduleControls(d,item,index,result.rows));
-      }else if(TripsRemote.editable&&TripsRemote.editing){container=el("div",{class:"editable-stop"},row,iact("button",{type:"button",onclick:()=>TripsRemote.openForm("stop",{day:d,stop:s})},"edit","Edit stop"));}
+      }
       legend.append(container);
       let marker = null;
       if (p && group && !item.skipped) {
@@ -550,6 +549,9 @@ function renderScheduleForm(v){
   const skip=el("input",{type:"checkbox",id:"schedule-skip",checked:item.skipped,disabled:sourceFixed||item.locked!==null});
   lock.addEventListener("change",()=>{skip.disabled=lock.checked;if(lock.checked)skip.checked=false;});
   form.append(el("label",{class:"schedule-check",for:"schedule-lock"},lock,"Lock this time"),el("label",{class:"schedule-check",for:"schedule-skip"},skip,"Skip this stop (keep it in the plan)"),iact("button",{type:"submit"},"save","Save schedule adjustment"));
+  if(TripsRemote.editable)form.append(el("div",{class:"acts schedule-original-details"},el("span",{class:"muted"},"Original stop details"),iact("button",{type:"button",onclick:()=>{
+    scheduleFormState=null;TripsRemote.openForm("stop",{day,stop:item.stop});TripsRemote.form.scroll=scroll;
+  }},"edit","Edit original stop details")));
   form.addEventListener("submit",e=>{e.preventDefault();const prefs=schedulePrefs(day),all=prefs.stops||(prefs.stops={}),next={...item.pref,duration:Number(duration.value),travel:Number(travel.value)};
     if(!sourceFixed){const desired=scheduleMinutes(time.value);if(desired===null)return;
       if(lock.checked){next.lockedAt=time.value;delete next.adjustment;next.skipped=false;}
@@ -654,7 +656,6 @@ SVG.edit='<svg viewBox="0 0 24 24" class="ln"><path d="M4 16l12-12 4 4L8 20H4zM1
 SVG.save='<svg viewBox="0 0 24 24" class="ln"><path d="M5 12l4 4L19 6"/></svg>';
 SVG.plus='<svg viewBox="0 0 24 24" class="ln"><path d="M12 4v16M4 12h16"/></svg>';
 SVG.lock='<svg viewBox="0 0 24 24" class="ln"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>';
-SVG.schedule='<svg viewBox="0 0 24 24" class="ln"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2M4 20l3-3"/></svg>';
 SVG.drag='<svg viewBox="0 0 24 24" class="ln"><path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" stroke-width="4"/></svg>';
 SVG.up='<svg viewBox="0 0 24 24" class="ln"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
 SVG.down='<svg viewBox="0 0 24 24" class="ln"><path d="M12 5v14M5 12l7 7 7-7"/></svg>';
