@@ -18,6 +18,7 @@ let trip = null;
 let liveMap = null;
 let mapScope = "all";
 let returnHash = "";
+let scheduleEditing = false, scheduleFormState = null;
 let state = {tab: ({map: "days"})[localStorage.getItem(LS.tab)] || localStorage.getItem(LS.tab) || "days", day: localStorage.getItem(LS.day) || "", open: null};
 
 const $ = id => document.getElementById(id);
@@ -84,8 +85,9 @@ function addressLinks(p) {
 }
 function dayRoute(day) {
   const pts = [];
-  for (const s of day.stops) {
-    if (s.opt || !s.p) continue;
+  for (const item of daySchedule(day).rows) {
+    const s=item.stop;
+    if (item.skipped || (s.opt&&item.locked===null) || !s.p) continue;
     const p = place(s.p);
     const v = p.lat + "," + p.lon;
     if (pts[pts.length - 1] !== v) pts.push(v);
@@ -207,6 +209,7 @@ function render() {
   const v = $("view"); v.replaceChildren();
   TripsRemote.showConflict(v);
   if(TripsRemote.form){TripsRemote.renderForm(v);return;}
+  if(scheduleFormState){renderScheduleForm(v);return;}
   const route = location.hash.match(/^#place\/([^/]+)(?:\/(.*))?$/);
   if (route && place(decodeURIComponent(route[1]))) { renderPlace(v, decodeURIComponent(route[1]), decodeURIComponent(route[2] || "")); return; }
   ({trips: renderTrips, days: renderDays, bookings: renderBookings, todo: renderTodo, settings: renderSettings})[state.tab](v);
@@ -226,7 +229,7 @@ function renderDays(v) {
     return;
   }
   if (state.day !== "all" && !trip.days.some(d => d.id === state.day)) state.day = defaultDay();
-  const pick = id => { wxOpen = false; state.day = id; localStorage.setItem(LS.day, id); render(); };
+  const pick = id => { scheduleEditing = false; wxOpen = false; state.day = id; localStorage.setItem(LS.day, id); render(); };
   const chips = el("div", {class: "daychips", role: "tablist"});
   trip.days.forEach((d, i) => chips.append(el("button", {type: "button", role: "tab", class: d.id === state.day ? "active" : "",
     "aria-selected": d.id === state.day ? "true" : "false", onclick: () => pick(d.id)}, "Day " + (i + 1), el("br"), d.label)));
@@ -237,10 +240,10 @@ function renderDays(v) {
   const day = state.day === "all" ? null : trip.days.find(d => d.id === state.day);
   if(TripsRemote.editable)v.append(iact("button",{type:"button",onclick:()=>{TripsRemote.editing=!TripsRemote.editing;render();}},"edit",TripsRemote.editing?"Finish editing":"Edit the plan"));
   if (day && day.stops.length) {
+    const schedule = daySchedule(day);
     const shift = Number(localStorage.getItem(LS.shift(day.id)) || 0);
-    const firstSuggested = day.stops.find(s => !stopIsFixed(s)) || day.stops[0];
-    const base = toMin(firstSuggested.t);
-    const startInput = el("input", {type: "time", value: toTime(base + shift), "aria-label": "Start time of the day"});
+    const base = schedule.base;
+    const startInput = el("input", {type: "time", value: base===null?"":toTime(base + shift), disabled:base===null, "aria-label": "Start time of the day"});
     startInput.addEventListener("change", () => {
       if (!startInput.value) return;
       localStorage.setItem(LS.shift(day.id), String(toMin(startInput.value) - base));
@@ -250,16 +253,19 @@ function renderDays(v) {
       el("div", {class: "dayhead"},
         el("div", {class: "dayhead-top"}, el("h2", {}, day.label + "  " + day.title), weatherBox(day)),
         el("div", {class: "start"}, el("span", {}, "Start"), startInput,
-          shift ? iact("button", {type: "button", onclick: () => { localStorage.removeItem(LS.shift(day.id)); render();TripsRemote.queueDevice(); }}, "reset", "Back to the planned times") : null),
+          shift ? iact("button", {type: "button", onclick: () => { localStorage.setItem(LS.shift(day.id),"0"); render();TripsRemote.queueDevice(); }}, "reset", "Back to the planned times") : null),
         el("div", {class: "acts"},
           day.audio ? iact("a", {href: day.audio, target: "_blank", rel: "noopener"}, "listen", "Listen to the stories of the day") : null,
           iact("button", {type: "button", onclick: () => shareDay(day)}, "copy", "Copy this day to paste anywhere"),
           iact("a", {href: (isPhone() ? "https://wa.me/?text=" : "https://web.whatsapp.com/send?text=") + encodeURIComponent(dayShareText(day)), target: "_blank", rel: "noopener"}, "whatsapp", "Send this day on WhatsApp"),
+          iact("button", {type:"button", "aria-pressed":String(scheduleEditing), onclick:()=>{scheduleEditing=!scheduleEditing;render();}}, "schedule", scheduleEditing?"Finish adjusting schedule":"Adjust the schedule"),
           routeLinks(day)))));
     const wp = weatherPanel(day); if (wp) v.append(wp);
     const wc = wxCache(day);
     if (!wxBusy && navigator.onLine && (!wc || Date.now() - (wc.ts || 0) > 3 * 3600e3)) { setTimeout(() => refreshWeather(day, false), 0); }
-    if (shift) v.append(el("p", {class: "banner warn"}, "Suggested visit times shifted. Flights, car return, opening hours and any reserved entry times stay fixed. Check these before leaving."));
+    if (schedule.conflicts) v.append(el("p", {class:"banner err schedule-alert", role:"alert"}, `${schedule.conflicts} stops have scheduling conflicts. Adjust the highlighted stops; reserved times will not move.`));
+    if (schedule.unmatched.length) v.append(el("p", {class:"banner warn"}, "Some timed bookings could not be matched to a stop. Check Bookings and lock the corresponding stop at its reserved time."));
+    if (scheduleEditing) v.append(el("div",{class:"schedule-help"},el("p",{},"Drag flexible stops or use the up and down controls. Edit times, duration, travel or locks. Adjustments stay on this device."),Object.keys(schedulePrefs(day)).length?iact("button",{type:"button",onclick:()=>{if(confirm("Reset this day's schedule adjustments? Reservations and the original plan will stay unchanged.")){localStorage.removeItem(scheduleStorageKey(day));render();}}},"reset","Reset schedule adjustments"):null));
   }
 
   const search = el("input", {type: "search", id: "map-search", "aria-label": "Find a place", placeholder: "Find a place"});
@@ -283,20 +289,29 @@ function renderDays(v) {
     const di = trip.days.indexOf(d) + 1;
     if (!day) legend.append(el("h3", {}, "Day " + di + " | " + d.label + " | " + d.title));
     const points = [];
-    d.stops.forEach((s, i) => {
+    const result = daySchedule(d);
+    result.rows.forEach((item, index) => {
+      const s=item.stop, i=d.stops.indexOf(s);
       const p = place(s.p);
       const typ = s.type || (p ? p.type : "walk");
       const color = markerColor(d, s);
       const kids = [el("span", {class: "ic", "aria-hidden": "true"}, ICON[typ] || "•"),
         s.n ? el("span", {class: "badge", style: "background:" + color}, s.n) : el("span", {class: "badge-gap"}),
-        el("span", {class: "time"}, stopTime(d, s)),
-        el("span", {class: "txt"}, (s.opt ? "Optional: " : "") + s.text, p && p.what ? el("small", {}, p.what) : null)];
+        el("span", {class: "time"}, scheduleTime(item.start), item.locked!==null?el("span",{class:"schedule-lock",title:item.reason,"aria-label":item.reason},icon("lock")):null),
+        el("span", {class: "txt"}, (item.skipped?"Skipped: ":s.opt?"Optional: ":"") + s.text, p && p.what ? el("small", {}, p.what) : null,
+          item.conflicts.length?el("small",{class:"schedule-conflict-text"},item.conflicts.join("; ")):null,
+          scheduleEditing&&!item.skipped?el("small",{class:"schedule-duration"},`${item.duration} min${item.estimated?" estimated":""}${item.travel?" + "+item.travel+" min travel":""}`):null)];
       const row = p ? el("button", {type: "button", class: "map-row" + (s.opt ? " opt" : ""), title: p.name, onclick: () => openPlace(s.p, d.id + ":" + i)}, ...kids)
                     : el("div", {class: "map-row static" + (s.opt ? " opt" : "")}, ...kids);
-      if(TripsRemote.editable&&TripsRemote.editing){legend.append(el("div",{class:"editable-stop"},row,iact("button",{type:"button",onclick:()=>TripsRemote.openForm("stop",{day:d,stop:s})},"edit","Edit stop")));}
-      else legend.append(row);
+      row.classList.toggle("schedule-conflict",item.conflicts.length>0);
+      row.classList.toggle("schedule-skipped",item.skipped);
+      let container=row;
+      if(day&&scheduleEditing){
+        container=el("div",{class:"schedule-row","data-schedule-key":item.key},row,scheduleControls(d,item,index,result.rows));
+      }else if(TripsRemote.editable&&TripsRemote.editing){container=el("div",{class:"editable-stop"},row,iact("button",{type:"button",onclick:()=>TripsRemote.openForm("stop",{day:d,stop:s})},"edit","Edit stop"));}
+      legend.append(container);
       let marker = null;
-      if (p && group) {
+      if (p && group && !item.skipped) {
         marker = L.marker([p.lat, p.lon], {icon: L.divIcon({className: "number-marker", html: "", iconSize: [34, 34]}), title: p.name, alt: p.name, keyboard: true}).addTo(group);
         marker.getElement().textContent = s.n || ICON[typ] || "•";  // text node keeps the data escaped
         marker.getElement().style.background = color;
@@ -307,9 +322,9 @@ function renderDays(v) {
         marker.on("mouseout", () => row.classList.remove("hot"));
         row.addEventListener("mouseenter", () => marker.openTooltip());
         row.addEventListener("mouseleave", () => marker.closeTooltip());
-        if (!s.opt) points.push([p.lat, p.lon]);
+        if (!s.opt || item.locked!==null) points.push([p.lat, p.lon]);
       }
-      entries.push({marker, row, text: fold((p ? p.name + " " + (p.what || "") + " " + (p.address || "") : "") + " " + s.text)});
+      entries.push({marker, row:container, text: fold((p ? p.name + " " + (p.what || "") + " " + (p.address || "") : "") + " " + s.text)});
     });
     if (group && points.length > 1) L.polyline(points, {color: d.color, weight: 2, dashArray: "5 9", interactive: false}).addTo(liveMap);
   });
@@ -463,7 +478,7 @@ document.addEventListener("DOMContentLoaded", () => {
 function switchTab(tab) {
   document.body.classList.remove("menu-open");
   $("btn-menu").setAttribute("aria-expanded", "false");
-  state.tab=tab; state.open=null; localStorage.setItem(LS.tab,tab);
+  scheduleEditing=false;scheduleFormState=null;state.tab=tab; state.open=null; localStorage.setItem(LS.tab,tab);
   history.pushState(null,"","#"+tab); banner(null); render(); window.scrollTo(0,0);
 }
 function openPlace(id,key="") {
@@ -487,16 +502,66 @@ function renderPlace(v,id,key) {
     ...trip.bookings.filter(b=>b.place===id).map(b=>el("section",{},el("h3",{},b.title),el("p",{},b.when),el("ul",{},b.lines.map(x=>el("li",{},x)))))
   ));
 }
-function stopIsFixed(s) {
-  const p = place(s.p);
-  return s.fixed === true || s.type === "air" || p?.type === "air" || /^Check out by\b|^Return the car$/i.test(s.text || "");
+function scheduleStorageKey(day){return tripKey("schedule."+day.id);}
+function schedulePrefs(day){try{return JSON.parse(localStorage.getItem(scheduleStorageKey(day))||"{}");}catch{return {};}}
+function saveSchedulePrefs(day,prefs){localStorage.setItem(scheduleStorageKey(day),JSON.stringify(prefs));}
+function daySchedule(day){return buildDaySchedule(trip,day,Number(localStorage.getItem(LS.shift(day.id))||0),schedulePrefs(day));}
+function stopIsFixed(s){return !!scheduleFixedReason(trip,s);}
+function stopTime(day,s){return scheduleTime(daySchedule(day).rows.find(r=>r.stop===s)?.start??scheduleMinutes(s.t)??0);}
+function moveScheduleStop(day,key,target){
+  const result=daySchedule(day),row=result.rows.find(r=>r.key===key);
+  if(!row||row.locked!==null||target<0||target>=result.rows.length)return;
+  const order=result.rows.map(r=>r.key),from=order.indexOf(key);if(from===target)return;
+  order.splice(from,1);order.splice(target,0,key);
+  const prefs=schedulePrefs(day);prefs.order=order;saveSchedulePrefs(day,prefs);render();
 }
-function stopTime(day,s) {
-  return stopIsFixed(s) ? s.t : toTime(toMin(s.t)+Number(localStorage.getItem(LS.shift(day.id))||0));
+function scheduleControls(day,item,index,rows){
+  const open=()=>{scheduleFormState={dayId:day.id,key:item.key,scroll:window.scrollY};render();window.scrollTo(0,0);};
+  const actions=el("div",{class:"schedule-actions"},iact("button",{type:"button",onclick:open},"edit","Adjust "+item.stop.text));
+  if(item.locked!==null)return actions;
+  const handle=iact("button",{type:"button",class:"act ic-only schedule-drag","aria-label":"Drag "+item.stop.text,title:"Drag "+item.stop.text},"drag","Drag "+item.stop.text);
+  let dragging=null;
+  handle.addEventListener("pointerdown",e=>{if(e.button!==0)return;dragging={id:e.pointerId,target:index};handle.setPointerCapture(e.pointerId);e.preventDefault();});
+  handle.addEventListener("pointermove",e=>{
+    if(!dragging||e.pointerId!==dragging.id)return;
+    document.querySelectorAll(".schedule-drop").forEach(n=>n.classList.remove("schedule-drop"));
+    const target=document.elementFromPoint(e.clientX,e.clientY)?.closest(".schedule-row");
+    const next=target?rows.findIndex(r=>r.key===target.dataset.scheduleKey):-1;
+    if(next>=0){dragging.target=next;target.classList.add("schedule-drop");}
+    if(e.clientY<90)window.scrollBy(0,-18);else if(e.clientY>innerHeight-70)window.scrollBy(0,18);
+  });
+  const finish=e=>{if(!dragging)return;const next=dragging.target;dragging=null;document.querySelectorAll(".schedule-drop").forEach(n=>n.classList.remove("schedule-drop"));if(e.type==="pointerup")moveScheduleStop(day,item.key,next);};
+  handle.addEventListener("pointerup",finish);handle.addEventListener("pointercancel",finish);
+  actions.append(handle,iact("button",{type:"button",disabled:index===0,onclick:()=>moveScheduleStop(day,item.key,index-1)},"up","Move "+item.stop.text+" up"),iact("button",{type:"button",disabled:index===rows.length-1,onclick:()=>moveScheduleStop(day,item.key,index+1)},"down","Move "+item.stop.text+" down"));
+  return actions;
+}
+function renderScheduleForm(v){
+  const {dayId,key,scroll}=scheduleFormState,day=trip.days.find(d=>d.id===dayId),item=day&&daySchedule(day).rows.find(r=>r.key===key);
+  if(!item){scheduleFormState=null;render();return;}
+  const close=()=>{scheduleFormState=null;render();window.scrollTo(0,scroll);};
+  const sourceFixed=!!scheduleFixedReason(trip,item.stop),form=el("form",{class:"card remote-form schedule-form"},iact("button",{type:"button",onclick:close},"back","Back"),el("h2",{},item.stop.text));
+  const field=(id,label,type,value,attrs={})=>{const input=el("input",{type,id,value,...attrs});form.append(el("label",{for:id},label),input);return input;};
+  if(sourceFixed)form.append(el("p",{class:"schedule-fixed-info"},item.reason+": "+scheduleTime(item.start)+". This time is fixed by the plan or booking."));
+  const time=field("schedule-time","Start time","time",toTime(item.start),{disabled:sourceFixed,required:!sourceFixed});
+  const duration=field("schedule-duration",item.estimated?"Time at stop (minutes, estimated from plan)":"Time at stop (minutes)","number",item.duration,{min:0,max:1440,step:1,required:true});
+  const travel=field("schedule-travel","Travel to next stop (minutes)","number",item.travel,{min:0,max:1440,step:1,required:true});
+  form.append(el("p",{class:"muted"},"If the original plan has no separate travel time, the estimated duration includes travel. Set both values explicitly if you know them."));
+  const lock=el("input",{type:"checkbox",id:"schedule-lock",checked:item.locked!==null,disabled:sourceFixed});
+  const skip=el("input",{type:"checkbox",id:"schedule-skip",checked:item.skipped,disabled:sourceFixed||item.locked!==null});
+  lock.addEventListener("change",()=>{skip.disabled=lock.checked;if(lock.checked)skip.checked=false;});
+  form.append(el("label",{class:"schedule-check",for:"schedule-lock"},lock,"Lock this time"),el("label",{class:"schedule-check",for:"schedule-skip"},skip,"Skip this stop (keep it in the plan)"),iact("button",{type:"submit"},"save","Save schedule adjustment"));
+  form.addEventListener("submit",e=>{e.preventDefault();const prefs=schedulePrefs(day),all=prefs.stops||(prefs.stops={}),next={...item.pref,duration:Number(duration.value),travel:Number(travel.value)};
+    if(!sourceFixed){const desired=scheduleMinutes(time.value);if(desired===null)return;
+      if(lock.checked){next.lockedAt=time.value;delete next.adjustment;next.skipped=false;}
+      else {delete next.lockedAt;next.skipped=skip.checked;delete next.adjustment;
+        all[key]=next;const proposed=buildDaySchedule(trip,day,Number(localStorage.getItem(LS.shift(day.id))||0),prefs).rows.find(r=>r.key===key);next.adjustment=desired-proposed.start;}
+    }
+    all[key]=next;saveSchedulePrefs(day,prefs);close();
+  });v.append(form);
 }
 
 function routeUrls(day) {
-  const pts=day.stops.filter(s=>!s.opt && place(s.p)).map(s=>place(s.p));
+  const pts=daySchedule(day).rows.filter(r=>!r.skipped&&(!r.stop.opt||r.locked!==null)&&place(r.stop.p)).map(r=>place(r.stop.p));
   const clean=pts.filter((p,i)=>!i || p.lat!==pts[i-1].lat || p.lon!==pts[i-1].lon);
   const urls=[];
   // Three waypoints is supported by mobile Google Maps. Every stop is retained.
@@ -515,9 +580,9 @@ function routeLinks(day) {
 function dayShareText(day) {
   const i=trip.days.indexOf(day)+1;
   const lines=[`${trip.trip.title} trip, day ${i}, ${day.label}: ${day.title}`,""];
-  for(const s of day.stops){
-    const p=place(s.p);
-    lines.push(`${stopTime(day,s)}  ${s.n?s.n+". ":""}${s.opt?"(optional) ":""}${s.text}`);
+  for(const item of daySchedule(day).rows){
+    if(item.skipped)continue;const s=item.stop,p=place(s.p);
+    lines.push(`${scheduleTime(item.start)}  ${s.n?s.n+". ":""}${s.opt?"(optional) ":""}${s.text}${item.locked!==null?" [fixed]":""}${item.conflicts.length?" [schedule conflict]":""}`);
     if(p) lines.push("   https://maps.google.com/?q="+p.lat+","+p.lon);
   }
   const urls=routeUrls(day);
@@ -588,3 +653,8 @@ SVG.archive = '<svg viewBox="0 0 24 24" class="ln"><path d="M4 8v12h16V8M3 4h18v
 SVG.edit='<svg viewBox="0 0 24 24" class="ln"><path d="M4 16l12-12 4 4L8 20H4zM14 6l4 4"/></svg>';
 SVG.save='<svg viewBox="0 0 24 24" class="ln"><path d="M5 12l4 4L19 6"/></svg>';
 SVG.plus='<svg viewBox="0 0 24 24" class="ln"><path d="M12 4v16M4 12h16"/></svg>';
+SVG.lock='<svg viewBox="0 0 24 24" class="ln"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>';
+SVG.schedule='<svg viewBox="0 0 24 24" class="ln"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2M4 20l3-3"/></svg>';
+SVG.drag='<svg viewBox="0 0 24 24" class="ln"><path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" stroke-width="4"/></svg>';
+SVG.up='<svg viewBox="0 0 24 24" class="ln"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+SVG.down='<svg viewBox="0 0 24 24" class="ln"><path d="M12 5v14M5 12l7 7 7-7"/></svg>';

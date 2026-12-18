@@ -7,6 +7,7 @@ from trips import validate
 ROOT=Path(__file__).resolve().parent.parent
 
 def run():
+    subprocess.run(['node', 'tools/test_schedule.cjs'],cwd=ROOT,check=True)
     (ROOT/"test-shots").mkdir(exist_ok=True)
     count=0
     def check(value,label):
@@ -63,7 +64,28 @@ def run():
             check(page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),"library fits width "+str(width))
         page.screenshot(path=str(ROOT/'test-shots/trips-library-desktop.png'))
         page.set_viewport_size({"width":390,"height":844});page.screenshot(path=str(ROOT/'test-shots/trips-library-phone.png'))
-        check(not errors,"library has no browser exceptions")
+        # Synthetic reservations and adjustments, with no access to the owner's data.
+        sample= {"trip":{"title":"Schedule test"},"days":[{"id":"sched","date":"2027-01-03","label":"03.01.2027","title":"Bookings","color":"#3F6587","stops":[{"id":"walk","t":"09:00","text":"Walk"},{"id":"museum","t":"10:00","text":"Museum"},{"id":"lunch","t":"12:00","text":"Lunch","p":"restaurant"},{"id":"view","t":"13:30","text":"View"}]}],"places":{"restaurant":{"name":"Restaurant","lat":38.7,"lon":-9.1,"type":"food"}},"bookings":[{"place":"restaurant","title":"Lunch booking","when":"03.01.2027 12:00","lines":[]}],"todo":[]}
+        page.evaluate("d=>{localStorage.setItem('tc.activeTrip','portugal-2026-12');localStorage.setItem('tc.data',JSON.stringify(d));start(d);switchTab('days')}",sample)
+        page.fill('input[aria-label="Start time of the day"]','10:00')
+        page.dispatch_event('input[aria-label="Start time of the day"]','change')
+        check(page.locator('.map-row .time').nth(2).inner_text()=="12:00","booked lunch is locked when day start moves")
+        check(page.locator('.map-row.schedule-conflict').count()==2,"conflicting activities are marked red")
+        check(page.locator('.map-row .time').nth(3).inner_text()=="13:30","visits after booked lunch resume from that anchor")
+        page.click('button[title="Adjust the schedule"]')
+        check(page.locator('button[title="Drag Lunch"]').count()==0,"booked stop cannot be dragged")
+        page.click('button[title="Move Museum down"]')
+        check(page.locator('.map-row .txt').nth(1).inner_text().startswith('Lunch'),"mobile reorder moves flexible stop after booking")
+        check(page.locator('.map-row.schedule-conflict').count()==0,"reordering resolves the conflict")
+        page.click('button[title="Adjust Museum"]')
+        page.fill('#schedule-duration','45');page.fill('#schedule-travel','15');page.click('button[title="Save schedule adjustment"]')
+        check(page.locator('.map-row .time').nth(3).inner_text()=="14:30","duration and onward travel update later flexible visits")
+        page.click('button[title="Adjust Walk"]');page.check('#schedule-lock');page.click('button[title="Save schedule adjustment"]')
+        check(page.locator('.map-row .schedule-lock').count()==2,"manual lock and booked lock both visible")
+        page.reload();page.wait_for_selector('.map-row')
+        check(page.locator('.map-row .txt').nth(1).inner_text().startswith('Lunch'),"schedule order survives reload")
+        check(page.locator('.map-row .schedule-lock').count()==2,"manual lock survives reload")
+        check(not errors,"library and scheduler have no browser exceptions")
         browser.close()
     server.shutdown();server.server_close()
     with tempfile.TemporaryDirectory() as scratch:

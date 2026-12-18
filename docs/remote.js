@@ -72,7 +72,7 @@ const TripsRemote={config:null,last:null,form:null,editing:false,saving:false,
   form.append(iact('button',{type:'button',onclick:()=>this.closeForm()},'back','Back'),el('h2',{},kind==='stop'?'Edit stop':kind==='trip'?'New trip':'Trip notes'));
   const input=(key,label,value,textarea=false)=>{const id='remote-'+key,control=el(textarea?'textarea':'input',{id,type:'text',name:key});control.value=value||'';fields[key]=control;form.append(el('label',{for:id},label),control);};
   if(kind==='stop'){
-   const {day,stop}=formState.target,p=place(stop.p);input('time','Time',stopTime(day,stop));fields.time.type='time';input('text','Stop',stop.text,true);
+   const {day,stop}=formState.target,p=place(stop.p);const reserved=scheduleFixedReason(trip,stop)==='Reservation';input('time','Planned time',reserved?toTime(daySchedule(day).rows.find(r=>r.stop===stop).start):stop.t);fields.time.type='time';fields.time.disabled=reserved;input('text','Stop',stop.text,true);
    if(p){input('name','Place',p.name);input('address','Address',p.address||'');}
   }else if(kind==='trip'){input('title','Trip name','');input('dates','Dates','');input('notes','Notes','',true);}
   else input('notes','Trip notes',localStorage.getItem('tc.remoteNotes')||this.last.notes||'',true);
@@ -81,7 +81,7 @@ const TripsRemote={config:null,last:null,form:null,editing:false,saving:false,
    e.preventDefault();const ops=[];
    if(kind==='stop'){
     const {day,stop}=formState.target;if(!fields.time.value){banner('warn','Enter a valid time.');return;}if(!fields.text.value.trim()){banner('warn','Enter the stop description.');return;}
-    const shift=stopIsFixed(stop)?0:Number(localStorage.getItem(LS.shift(day.id))||0),time=toTime(toMin(fields.time.value)-shift);
+    const time=fields.time.disabled?stop.t:fields.time.value;
     const next={t:time,text:fields.text.value.trim()},before={t:stop.t,text:stop.text};ops.push({kind:'stop',tripId:activeTripId,dayId:day.id,stopId:stop.id,fields:next,before});Object.assign(stop,next);
     const p=place(stop.p);if(p){const next={name:fields.name.value.trim(),address:fields.address.value.trim()};ops.push({kind:'place',tripId:activeTripId,placeId:stop.p,fields:next,before:{name:p.name,address:p.address}});Object.assign(p,next);}
    }else if(kind==='trip'){
