@@ -1,0 +1,23 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const ctx=vm.createContext({});vm.runInContext(fs.readFileSync('docs/schedule.js','utf8'),ctx);
+const day={id:'d1',date:'2026-12-21',stops:[{id:'walk',t:'09:00',text:'Walk'},{id:'museum',t:'10:00',text:'Museum'},{id:'lunch',t:'12:00',text:'Lunch',p:'restaurant'},{id:'view',t:'13:30',text:'View'}]};
+const day2={id:'d2',date:'2026-12-22',stops:[{id:'other',t:'12:00',text:'Other visit',p:'restaurant'}]};
+const bundle={days:[day,day2],places:{restaurant:{type:'food'}},bookings:[{place:'restaurant',when:'21 Dec 2026 at 12:00'}]};
+const original=JSON.stringify(bundle),build=(shift=0,prefs={})=>ctx.buildDaySchedule(bundle,day,shift,prefs),times=s=>Array.from(s.rows,r=>ctx.scheduleTime(r.start));
+let count=0;function check(label,fn){fn();count++;console.log('PASS '+label);}
+check('original plan is preserved and reservation recognized from date/place/time',()=>{let s=build();assert.deepEqual(times(s),['09:00','10:00','12:00','13:30']);assert.equal(s.rows[2].reason,'Reservation');assert.equal(s.conflicts,0);});
+check('later day start never moves booked time and reports the conflict',()=>{let s=build(60);assert.deepEqual(times(s),['10:00','11:00','12:00','13:30']);assert.equal(s.rows[2].locked,720);assert.ok(s.rows[1].conflicts.length&&s.rows[2].conflicts.length);});
+check('earlier start waits for reservation and resumes after it',()=>{let s=build(-60);assert.deepEqual(times(s),['08:00','09:00','12:00','13:30']);assert.equal(s.conflicts,0);});
+check('reservation date prevents locking a visit on another day',()=>{let s=ctx.buildDaySchedule(bundle,day2,60,{});assert.deepEqual(times(s),['13:00']);assert.equal(s.rows[0].locked,null);});
+check('moving a flexible stop after a booked stop resolves overlap',()=>{let s=build(60,{order:['walk','lunch','museum','view']});assert.deepEqual(times(s),['10:00','12:00','13:30','15:30']);assert.equal(s.conflicts,0);});
+check('shortening duration and setting explicit travel resolves a conflict',()=>{let s=build(60,{stops:{museum:{duration:45,travel:15}}});assert.equal(s.conflicts,0);assert.equal(s.rows[2].start,720);});
+check('travel beyond the reserved time flags both stops',()=>{let s=build(60,{stops:{museum:{duration:45,travel:30}}});assert.equal(s.conflicts,2);});
+check('user lock is an anchor, cannot skip it, survives day shifts',()=>{let s=build(60,{stops:{walk:{lockedAt:'09:00',skipped:true}}});assert.equal(s.rows[0].start,540);assert.equal(s.rows[0].skipped,false);assert.equal(s.rows[0].reason,'Manually locked');});
+check('booked stop ignores malicious or stale local time and skip overrides',()=>{let s=build(30,{stops:{lunch:{lockedAt:'15:00',adjustment:90,skipped:true}}});assert.equal(s.rows[2].start,720);assert.equal(s.rows[2].skipped,false);});
+check('optional stop does not consume time or cause a false conflict',()=>{const optional={id:'option',t:'10:30',text:'Optional detour',opt:true};day.stops.splice(2,0,optional);let s=build(0);assert.equal(s.conflicts,0);assert.equal(s.rows[3].start,720);day.stops.splice(2,1);});
+check('explicit booking time supersedes mismatched original stop time',()=>{bundle.bookings[0].when='2026-12-21 12:15';assert.equal(build(60).rows[2].start,735);bundle.bookings[0].when='21 Dec 2026 at 12:00';});
+check('ambiguous timed booking warns rather than guessing',()=>{bundle.bookings[0].when='12:00';let s=build(0);assert.equal(s.unmatched.length,1);assert.equal(s.rows[2].locked,null);bundle.bookings[0].when='21 Dec 2026 at 12:00';});
+check('flight and checkout pins still enforced',()=>{let a={id:'a',date:'2026-12-21',stops:[{t:'07:30',type:'air',text:'Flight'},{t:'09:00',text:'Walk'},{t:'12:00',text:'Return the car'}]},s=ctx.buildDaySchedule({days:[a],bookings:[],places:{}},a,60,{});assert.deepEqual(times(s),['07:30','10:00','12:00']);assert.equal(s.conflicts,2);});
+check('overnight overflow is shown and never silently wraps',()=>{let s=build(15*60);assert.ok(s.rows[0].conflicts.length);assert.equal(ctx.scheduleTime(s.rows[0].start),'00:00 (+1d)');});
+check('nothing mutates the canonical trip or reservation data',()=>assert.equal(JSON.stringify(bundle),original));
+console.log(count+' schedule checks passed');

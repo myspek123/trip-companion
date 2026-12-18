@@ -220,3 +220,24 @@ button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
 .remote-form input,.remote-form textarea{display:block;width:100%;font:inherit;min-height:44px;padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:12px}
 .remote-form textarea{min-height:120px;resize:vertical}
 .remote-conflict p{overflow-wrap:anywhere;white-space:pre-wrap}
+/* Fixed bookings and editable, device-local day schedule. */
+.schedule-lock{display:block;color:var(--blue);height:18px;line-height:18px}
+.schedule-lock svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.map-row.schedule-conflict,.map-row.schedule-conflict:hover{background:#FDECEA;box-shadow:inset 3px 0 #B3261E}
+.map-row.schedule-conflict .time,.map-row .schedule-conflict-text{color:#B3261E;font-weight:500;overflow-wrap:anywhere}
+.schedule-alert{max-width:none}
+.schedule-help{display:flex;align-items:center;gap:12px;padding:8px 12px;color:var(--muted);font-size:14px}
+.schedule-help p{flex:1;margin:0}
+.schedule-row{min-width:0;border-bottom:1px solid var(--line);padding-bottom:6px}
+.schedule-row .map-row{border:0}
+.schedule-row.schedule-drop{outline:2px solid var(--blue);outline-offset:-2px;background:#E8F0FE}
+.schedule-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;padding:0 6px}
+.schedule-actions .act:disabled{opacity:.35;cursor:not-allowed}
+.schedule-drag{touch-action:none;cursor:grab}
+.schedule-drag:active{cursor:grabbing}
+.map-row.schedule-skipped{opacity:.65}.map-row.schedule-skipped .txt{text-decoration:line-through}
+.schedule-form .schedule-check{display:flex;align-items:center;gap:12px;margin:12px 0;font-size:16px}
+.schedule-form .schedule-check input{width:22px;min-height:22px;margin:0;flex:0 0 22px}
+.schedule-fixed-info{color:var(--blue)}
+
+.schedule-row[hidden],.editable-stop[hidden]{display:none!important}
